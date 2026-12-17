@@ -34,10 +34,16 @@ export default function ServicesTab({ categories = [], onServiceUpdated }) {
   const navigate = useNavigate();
   const { user, isParkAdmin, isCompanyAdmin, hasPermission } = usePermissionContext();
   const roleCode = (user?.userTypeCode || user?.UserTypeCode || (user?.roles && user?.roles[0]?.RoleCode) || '').toUpperCase();
-  const isEmployee = roleCode === 'EMPLOYEE' || (!isParkAdmin && !isCompanyAdmin && !hasPermission('Service.Create'));
-  const canCreateService = !isEmployee && (hasPermission('Service.Create') || isParkAdmin || isCompanyAdmin);
-  const canEditService = !isEmployee && (hasPermission('Service.Update') || isParkAdmin || isCompanyAdmin);
-  const canDeleteService = !isEmployee && (hasPermission('Service.Delete') || isParkAdmin || isCompanyAdmin);
+  const isTenantOrRequester = Boolean(
+    isCompanyAdmin ||
+    user?.TenantID != null ||
+    user?.tenantId != null ||
+    ['EMPLOYEE', 'TECHNICIAN', 'PARK_TECHNICIAN', 'TENANT_REPRESENTATIVE', 'TENANT_ADMIN', 'COMPANY_ADMIN'].includes(roleCode)
+  );
+  const canCreateService = !isTenantOrRequester && (isParkAdmin || hasPermission('Service.Create'));
+  const canEditService = !isTenantOrRequester && (isParkAdmin || hasPermission('Service.Update'));
+  const canDeleteService = !isTenantOrRequester && (isParkAdmin || hasPermission('Service.Delete'));
+  const isEmployee = !canCreateService && !canEditService && !canDeleteService;
 
   const [internalCategories, setInternalCategories] = useState([]);
   const effectiveCategories = categories.length > 0 ? categories : internalCategories;

@@ -4,6 +4,7 @@ import validate from '../../../shared/middleware/validate.js';
 import { authorizePermissions } from '../../../shared/middleware/authorize.js';
 import authenticate from '../../../shared/middleware/authenticate.js';
 import dataScope from '../../../shared/middleware/dataScope.js';
+import AppError from '../../../shared/errors/AppError.js';
 import {
   reportFilterSchema,
   createSavedReportSchema,
@@ -16,6 +17,21 @@ const router = Router();
 
 router.use(authenticate);
 router.use(dataScope);
+
+const denyTenantRepresentativeReporting = (req, res, next) => {
+  const actor = req.actor || {};
+  const userType = (actor.userTypeCode || '').toUpperCase();
+  const isTenantRepType = ['TENANT_REPRESENTATIVE', 'TENANT_ADMIN', 'COMPANY_ADMIN'].includes(userType);
+  const isNonStaffTenantUser = Boolean(actor.tenantId) &&
+    !['SUPER_ADMIN', 'ADMIN', 'ADMINISTRATOR', 'PARK_ADMIN', 'PARK_SUPER_ADMIN', 'BUSINESS_PARK_ADMIN', 'DEPARTMENT_MANAGER', 'MANAGER', 'DISPATCHER', 'FACILITY_MANAGER'].includes(userType);
+
+  if (isTenantRepType || isNonStaffTenantUser) {
+    return next(new AppError('Access denied: Reports and BI analytics are not available for tenant representative accounts', 403));
+  }
+  next();
+};
+
+router.use(denyTenantRepresentativeReporting);
 
 // ── Analytics & Overview Dashboards ──
 router.get(
@@ -34,14 +50,14 @@ router.get(
 
 router.get(
   '/assignments',
-  authorizePermissions('Report.View', 'Issue.Assign', 'Issue.Read.Assigned'),
+  authorizePermissions('Issue.Assign', 'Issue.Dispatch', 'Issue.Read.Assigned'),
   validate(reportFilterSchema, 'query'),
   reportingController.getAssignmentAnalytics
 );
 
 router.get(
   '/sla',
-  authorizePermissions('Report.View', 'Issue.Read'),
+  authorizePermissions('Report.View', 'Issue.Read', 'Issue.Read.Company'),
   validate(reportFilterSchema, 'query'),
   reportingController.getSLAAnalytics
 );
@@ -62,14 +78,14 @@ router.get(
 
 router.get(
   '/approvals',
-  authorizePermissions('Report.View', 'Issue.Approve'),
+  authorizePermissions('Issue.Approve', 'Approval.Decide'),
   validate(reportFilterSchema, 'query'),
   reportingController.getApprovalAnalytics
 );
 
 router.get(
   '/audit',
-  authorizePermissions('Report.View', 'Audit.Read'),
+  authorizePermissions('Audit.Read', 'Audit.Export'),
   validate(reportFilterSchema, 'query'),
   reportingController.getAuditAnalytics
 );
@@ -78,6 +94,7 @@ router.get(
 router.get(
   '/export/:reportType',
   authorizePermissions('Report.Export', 'Report.View'),
+  validate(reportFilterSchema, 'query'),
   reportingController.exportReport
 );
 

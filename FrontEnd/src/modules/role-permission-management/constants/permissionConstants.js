@@ -407,7 +407,6 @@ export const DEFAULT_ROLE_PRESETS = {
       'User.Read.Own', 'User.Read.Company',
       'Issue.Create', 'Issue.Read.Own', 'Issue.Read.Company', 'Issue.Update.OwnDraft', 'Issue.Cancel.Own', 'Issue.Comment',
       'Service.Read',
-      'Report.View',
       'Notification.Manage',
       'Communication.Read'
     ]

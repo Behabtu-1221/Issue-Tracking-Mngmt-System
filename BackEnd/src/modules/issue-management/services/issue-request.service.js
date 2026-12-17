@@ -39,14 +39,16 @@ export const issueRequestService = {
 
   async createIssue(data, userId) {
     const requesterId = data.RequesterUserID || userId || 1;
-    let assignedDeptId = data.AssignedDepartmentID || null;
-    let resolvedDeptName = null;
-    let categoryCode = data.CategoryCode || null;
-    let estimatedCost = data.EstimatedCost !== undefined ? data.EstimatedCost : null;
-
     let serviceId = data.ServiceID ? Number(data.ServiceID) : null;
+    let serviceCategoryId = data.ServiceCategoryID ? Number(data.ServiceCategoryID) : null;
+    let categoryCode = data.CategoryCode || null;
+    let estimatedCost = data.EstimatedCost !== undefined && data.EstimatedCost !== null ? Number(data.EstimatedCost) : null;
 
-    // 1. Resolve Service details (ServiceCategoryID, CategoryCode, EstimatedCost)
+    let assignedDeptId = null;
+    let resolvedDeptName = null;
+    let routingSource = null;
+
+    // 1. Resolve Service & Category details
     if (serviceId) {
       try {
         const [svc] = await query(
@@ -57,6 +59,9 @@ export const issueRequestService = {
           [serviceId]
         );
         if (svc) {
+          if (!serviceCategoryId && svc.ServiceCategoryID) {
+            serviceCategoryId = svc.ServiceCategoryID;
+          }
           if (!categoryCode && svc.CategoryCode) {
             categoryCode = svc.CategoryCode;
           }
@@ -67,22 +72,27 @@ export const issueRequestService = {
       } catch (svcErr) {
         console.warn('Service lookup notice:', svcErr.message);
       }
-    } else if (data.ServiceCategoryID) {
+    } else if (serviceCategoryId) {
       try {
         const [sc] = await query(
           `SELECT ServiceCategoryID, CategoryCode, CategoryName
            FROM ServiceCategory
            WHERE ServiceCategoryID = ? AND IsDeleted = 0`,
-          [data.ServiceCategoryID]
+          [serviceCategoryId]
         );
         if (sc && sc.CategoryCode) {
           categoryCode = sc.CategoryCode;
         }
         const [svcCat] = await query(
-          `SELECT ServiceID FROM Service WHERE ServiceCategoryID = ? AND IsDeleted = 0 LIMIT 1`,
-          [data.ServiceCategoryID]
+          `SELECT ServiceID, EstimatedCost FROM Service WHERE ServiceCategoryID = ? AND IsDeleted = 0 ORDER BY ServiceID ASC LIMIT 1`,
+          [serviceCategoryId]
         );
-        if (svcCat) serviceId = svcCat.ServiceID;
+        if (svcCat) {
+          serviceId = svcCat.ServiceID;
+          if (estimatedCost === null && svcCat.EstimatedCost !== null) {
+            estimatedCost = Number(svcCat.EstimatedCost);
+          }
+        }
       } catch (scErr) {
         console.warn('Service category lookup notice:', scErr.message);
       }
@@ -103,98 +113,127 @@ export const issueRequestService = {
       categoryCode = data.CategoryCode || 'GENERAL';
     }
 
-    // 2. Department Resolution: Intelligently route by Department-to-ServiceCategory mapping
-    if (!assignedDeptId && data.ServiceCategoryID) {
+    // 2. Intelligent Hierarchical Department Routing
+    // Check if caller explicitly requested an administrative manual dispatch override
+    if (data.manualDepartmentOverride && data.AssignedDepartmentID) {
+      assignedDeptId = Number(data.AssignedDepartmentID);
+      routingSource = 'MANUAL_ADMIN_OVERRIDE';
+    }
+
+    // Priority 1: Administrator-configured Category-to-Department Mapping
+    if (!assignedDeptId && serviceCategoryId) {
       try {
         const [catMapping] = await query(
-          `SELECT COALESCE(m.DepartmentID, sc.DepartmentID) AS DepartmentID, d.DepartmentName, d.DepartmentCode
-           FROM ServiceCategory sc
-           LEFT JOIN ServiceCategoryDepartmentMapping m ON sc.ServiceCategoryID = m.ServiceCategoryID AND m.IsActive = 1 AND m.IsDeleted = 0
-           JOIN Department d ON COALESCE(m.DepartmentID, sc.DepartmentID) = d.DepartmentID
-           WHERE sc.ServiceCategoryID = ? AND sc.IsDeleted = 0
+          `SELECT m.DepartmentID, d.DepartmentName, d.DepartmentCode
+           FROM ServiceCategoryDepartmentMapping m
+           JOIN Department d ON m.DepartmentID = d.DepartmentID
+           WHERE m.ServiceCategoryID = ? AND m.IsActive = 1 AND m.IsDeleted = 0 AND d.IsDeleted = 0
            LIMIT 1`,
-          [data.ServiceCategoryID]
+          [serviceCategoryId]
         );
         if (catMapping && catMapping.DepartmentID) {
           assignedDeptId = catMapping.DepartmentID;
           resolvedDeptName = catMapping.DepartmentName;
+          routingSource = 'CATEGORY_DEPARTMENT_MAPPING';
         }
       } catch (catMapErr) {
         console.warn('Category mapping lookup notice:', catMapErr.message);
       }
     }
 
-    if (!assignedDeptId && data.ServiceID) {
+    // Priority 2: ServiceCategory direct DepartmentID link
+    if (!assignedDeptId && serviceCategoryId) {
       try {
-        // Route via Service's category mapping
-        const [svcCatMapping] = await query(
-          `SELECT COALESCE(m.DepartmentID, sc.DepartmentID) AS DepartmentID, d.DepartmentName, d.DepartmentCode
-           FROM Service s
-           JOIN ServiceCategory sc ON s.ServiceCategoryID = sc.ServiceCategoryID
-           LEFT JOIN ServiceCategoryDepartmentMapping m ON sc.ServiceCategoryID = m.ServiceCategoryID AND m.IsActive = 1 AND m.IsDeleted = 0
-           JOIN Department d ON COALESCE(m.DepartmentID, sc.DepartmentID) = d.DepartmentID
-           WHERE s.ServiceID = ? AND s.IsDeleted = 0
+        const [cat] = await query(
+          `SELECT sc.DepartmentID, d.DepartmentName, d.DepartmentCode
+           FROM ServiceCategory sc
+           JOIN Department d ON sc.DepartmentID = d.DepartmentID
+           WHERE sc.ServiceCategoryID = ? AND sc.IsDeleted = 0 AND d.IsDeleted = 0
            LIMIT 1`,
-          [data.ServiceID]
+          [serviceCategoryId]
         );
-        if (svcCatMapping && svcCatMapping.DepartmentID) {
-          assignedDeptId = svcCatMapping.DepartmentID;
-          resolvedDeptName = svcCatMapping.DepartmentName;
-        } else {
-          // Fallback to ServiceDepartment table
-          const [sd] = await query(
-            `SELECT sd.DepartmentID, d.DepartmentName, d.DepartmentCode
-             FROM ServiceDepartment sd
-             JOIN Department d ON sd.DepartmentID = d.DepartmentID
-             WHERE sd.ServiceID = ? AND sd.IsActive = 1 AND sd.IsDeleted = 0
-             ORDER BY sd.IsPrimary DESC
-             LIMIT 1`,
-            [data.ServiceID]
-          );
-          if (sd && sd.DepartmentID) {
-            assignedDeptId = sd.DepartmentID;
-            resolvedDeptName = sd.DepartmentName;
-          }
+        if (cat && cat.DepartmentID) {
+          assignedDeptId = cat.DepartmentID;
+          resolvedDeptName = cat.DepartmentName;
+          routingSource = 'CATEGORY_DEFAULT_DEPT';
+        }
+      } catch (catErr) {
+        console.warn('Category default dept lookup notice:', catErr.message);
+      }
+    }
+
+    // Priority 3: Service-level Department Mapping
+    if (!assignedDeptId && serviceId) {
+      try {
+        const [sd] = await query(
+          `SELECT sd.DepartmentID, d.DepartmentName, d.DepartmentCode
+           FROM ServiceDepartment sd
+           JOIN Department d ON sd.DepartmentID = d.DepartmentID
+           WHERE sd.ServiceID = ? AND sd.IsActive = 1 AND sd.IsDeleted = 0 AND d.IsDeleted = 0
+           ORDER BY sd.IsPrimary DESC
+           LIMIT 1`,
+          [serviceId]
+        );
+        if (sd && sd.DepartmentID) {
+          assignedDeptId = sd.DepartmentID;
+          resolvedDeptName = sd.DepartmentName;
+          routingSource = 'SERVICE_DEPARTMENT_MAPPING';
         }
       } catch (deptErr) {
         console.warn('Service department lookup notice:', deptErr.message);
       }
     }
 
-    // If still no department, try matching by CategoryCode via mapping
+    // Priority 4: Category Code semantic keyword routing
     if (!assignedDeptId && categoryCode && categoryCode !== 'GENERAL') {
       try {
-        const [mappedByCode] = await query(
-          `SELECT COALESCE(m.DepartmentID, sc.DepartmentID) AS DepartmentID, d.DepartmentName, d.DepartmentCode
-           FROM ServiceCategory sc
-           LEFT JOIN ServiceCategoryDepartmentMapping m ON sc.ServiceCategoryID = m.ServiceCategoryID AND m.IsActive = 1 AND m.IsDeleted = 0
-           JOIN Department d ON COALESCE(m.DepartmentID, sc.DepartmentID) = d.DepartmentID
-           WHERE (sc.CategoryCode = ? OR sc.CategoryCode LIKE ?) AND sc.IsDeleted = 0
-           LIMIT 1`,
-          [categoryCode, `%${categoryCode.split('-')[0].trim()}%`]
-        );
-        if (mappedByCode && mappedByCode.DepartmentID) {
-          assignedDeptId = mappedByCode.DepartmentID;
-          resolvedDeptName = mappedByCode.DepartmentName;
+        const codeUpper = categoryCode.toUpperCase();
+        let matchedDept = null;
+        if (codeUpper.includes('IT') || codeUpper.includes('TECH') || codeUpper.includes('NETWORK') || codeUpper.includes('SOFTWARE')) {
+          const [d] = await query(`SELECT DepartmentID, DepartmentName FROM Department WHERE (DepartmentCode LIKE '%IT%' OR DepartmentName LIKE '%IT%') AND IsDeleted = 0 LIMIT 1`);
+          matchedDept = d;
+        } else if (codeUpper.includes('FAC') || codeUpper.includes('MAINT') || codeUpper.includes('CLEAN') || codeUpper.includes('REPAIR') || codeUpper.includes('HVAC') || codeUpper.includes('ELEC') || codeUpper.includes('WATER')) {
+          const [d] = await query(`SELECT DepartmentID, DepartmentName FROM Department WHERE (DepartmentCode LIKE '%FAC%' OR DepartmentName LIKE '%Facilities%') AND IsDeleted = 0 LIMIT 1`);
+          matchedDept = d;
+        } else if (codeUpper.includes('SEC') || codeUpper.includes('GUARD') || codeUpper.includes('ACCESS')) {
+          const [d] = await query(`SELECT DepartmentID, DepartmentName FROM Department WHERE (DepartmentCode LIKE '%SEC%' OR DepartmentName LIKE '%Security%') AND IsDeleted = 0 LIMIT 1`);
+          matchedDept = d;
+        } else if (codeUpper.includes('OPS') || codeUpper.includes('EVENT') || codeUpper.includes('PARK')) {
+          const [d] = await query(`SELECT DepartmentID, DepartmentName FROM Department WHERE (DepartmentCode LIKE '%OPS%' OR DepartmentName LIKE '%Operation%') AND IsDeleted = 0 LIMIT 1`);
+          matchedDept = d;
+        }
+
+        if (matchedDept && matchedDept.DepartmentID) {
+          assignedDeptId = matchedDept.DepartmentID;
+          resolvedDeptName = matchedDept.DepartmentName;
+          routingSource = 'CATEGORY_SEMANTIC_MATCH';
         }
       } catch (codeErr) {
-        console.warn('Category code mapping notice:', codeErr.message);
+        console.warn('Category code semantic mapping notice:', codeErr.message);
       }
     }
 
-    // Fallback if still no department: check requester's department or default to Facilities Management (Dept 1)
+    // Priority 5: Fallback to passed AssignedDepartmentID if valid
+    if (!assignedDeptId && data.AssignedDepartmentID) {
+      assignedDeptId = Number(data.AssignedDepartmentID);
+      routingSource = 'SUPPLIED_DEPARTMENT';
+    }
+
+    // Priority 6: Fallback to requester's department or Facilities Management (1)
     if (!assignedDeptId) {
       try {
         const [emp] = await query(`SELECT DepartmentID FROM EmployeeAssignment WHERE UserID = ? AND IsActive = 1 AND IsDeleted = 0 LIMIT 1`, [requesterId]);
         if (emp && emp.DepartmentID) {
           assignedDeptId = emp.DepartmentID;
+          routingSource = 'REQUESTER_DEPARTMENT';
         }
       } catch (empErr) {
         console.warn('Employee dept fallback notice:', empErr.message);
       }
     }
     if (!assignedDeptId) {
-      assignedDeptId = 1; // Facilities Management
+      assignedDeptId = 1; // Facilities Management default
+      routingSource = 'DEFAULT_FACILITIES';
     }
 
     if (!resolvedDeptName && assignedDeptId) {

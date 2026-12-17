@@ -1,10 +1,12 @@
 import notificationService from '../services/notification.service.js';
 import { sendSuccess } from '../../../shared/utils/apiResponse.js';
+import AppError from '../../../shared/errors/AppError.js';
 
 export const notificationController = {
   async getOverviewMetrics(req, res, next) {
     try {
-      const data = await notificationService.getOverviewMetrics();
+      const userId = req.actor?.userId || req.user?.id || null;
+      const data = await notificationService.getOverviewMetrics(userId);
       return sendSuccess(res, data);
     } catch (err) {
       next(err);
@@ -170,7 +172,14 @@ export const notificationController = {
 
   async getReminders(req, res, next) {
     try {
-      const data = await notificationService.getReminders({ status: req.query.status });
+      const userId = req.actor?.userId || req.user?.id;
+      if (!userId) {
+        return next(new AppError('Authentication required to view scheduled reminders', 401));
+      }
+      const data = await notificationService.getReminders({
+        status: req.query.status,
+        userId
+      });
       return sendSuccess(res, data);
     } catch (err) {
       next(err);
@@ -179,7 +188,15 @@ export const notificationController = {
 
   async createReminder(req, res, next) {
     try {
-      const data = await notificationService.createReminder(req.body);
+      const userId = req.actor?.userId || req.user?.id;
+      if (!userId) {
+        return next(new AppError('Authentication required to create scheduled reminders', 401));
+      }
+      const data = await notificationService.createReminder({
+        ...req.body,
+        CreatedBy: userId,
+        AssignedToUserID: userId
+      });
       return sendSuccess(res, data, 201);
     } catch (err) {
       next(err);
@@ -188,7 +205,11 @@ export const notificationController = {
 
   async completeReminder(req, res, next) {
     try {
-      const data = await notificationService.completeReminder(req.params.id);
+      const userId = req.actor?.userId || req.user?.id;
+      if (!userId) {
+        return next(new AppError('Authentication required to update scheduled reminders', 401));
+      }
+      const data = await notificationService.completeReminder(req.params.id, userId);
       return sendSuccess(res, data);
     } catch (err) {
       next(err);

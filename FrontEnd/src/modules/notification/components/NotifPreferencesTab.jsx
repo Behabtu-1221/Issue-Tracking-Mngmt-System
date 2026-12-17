@@ -11,14 +11,14 @@ import { useAuth } from '../../authentication/contexts/AuthContext';
 import { useTranslation } from '../../../i18n';
 import soundEngine, { SOUND_PROFILES } from '../utils/soundEngine';
 
-const glassCard = {
-  background: 'var(--glass-bg)',
-  border: '1px solid var(--glass-border)',
-  borderRadius: '20px',
-  backdropFilter: 'blur(16px)',
+const saasSurface = {
+  background: 'var(--color-surface)',
+  border: '1px solid var(--color-border)',
+  borderRadius: '16px',
   padding: '24px',
-  boxShadow: '0 8px 32px rgba(0, 0, 0, 0.08)'
+  boxShadow: 'var(--shadow-sm)'
 };
+const glassCard = saasSurface;
 
 // Exported chime player for app-wide backwards compatibility and real-time alerts
 export const playSoundChime = (profile = 'aurora', volume = 0.8) => {
@@ -253,69 +253,54 @@ export default function NotifPreferencesTab() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '26px' }}>
       {/* SECTION 1: Top Unified Header Banner & Action Bar */}
-      <div style={{
-        ...glassCard,
-        padding: '24px 28px',
+      <div className="req-composer-card" style={{
+        ...saasSurface,
+        padding: '22px 24px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         flexWrap: 'wrap',
-        gap: '18px',
-        background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(139, 92, 246, 0.04) 100%)',
-        border: '1px solid rgba(99, 102, 241, 0.2)'
+        gap: '16px'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: '1 1 300px' }}>
           <div style={{
-            width: '46px', height: '46px', borderRadius: '14px',
-            background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.25) 0%, rgba(139, 92, 246, 0.15) 100%)',
+            width: '44px', height: '44px', borderRadius: '12px', flexShrink: 0,
+            background: 'var(--color-primary-subtle)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: '#818cf8', border: '1px solid rgba(99, 102, 241, 0.35)',
-            boxShadow: '0 4px 16px rgba(99, 102, 241, 0.2)'
+            color: 'var(--color-primary)', border: '1px solid var(--color-primary-border)'
           }}>
-            <Sliders size={24} />
+            <Sliders size={22} />
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              <h2 style={{ margin: 0, color: 'var(--text-primary)', fontSize: '1.25rem', fontWeight: 800, letterSpacing: '-0.3px' }}>
+              <h2 style={{ margin: 0, color: 'var(--color-text)', fontSize: '1.1875rem', fontWeight: 700, fontFamily: "'Outfit', sans-serif" }}>
                 {t('profile.notifChannelsTitle', 'Notification Preferences & Delivery Channels')}
               </h2>
-              <span style={{
-                fontSize: '0.7rem', fontWeight: 800, padding: '2px 8px', borderRadius: '6px',
-                background: 'rgba(99, 102, 241, 0.15)', color: '#818cf8', border: '1px solid rgba(99, 102, 241, 0.3)',
-                letterSpacing: '0.4px'
-              }}>
-                ENTERPRISE MATRIX
-              </span>
               {hasUnsavedChanges && (
                 <span style={{
-                  fontSize: '0.7rem', fontWeight: 700, padding: '2px 8px', borderRadius: '6px',
-                  background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b', border: '1px solid rgba(245, 158, 11, 0.3)',
+                  fontSize: '0.75rem', fontWeight: 600, padding: '2px 8px', borderRadius: '6px',
+                  background: 'var(--color-warning-bg)', color: 'var(--color-warning)', border: '1px solid var(--color-warning-border)',
                   display: 'flex', alignItems: 'center', gap: '5px'
                 }}>
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#f59e0b', display: 'inline-block' }} />
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--color-warning)', display: 'inline-block' }} />
                   {t('profile.unsavedChanges', 'Unsaved changes')}
                 </span>
               )}
             </div>
-            <p style={{ margin: '4px 0 0', color: 'var(--text-secondary)', fontSize: '0.86rem', maxWidth: '820px', lineHeight: 1.5 }}>
-              {t('profile.notifChannelsDesc', 'Customize your multichannel alert routing, acoustic notification ringtones, digest frequencies, and granular event subscriptions.')}
+            <p style={{ margin: '4px 0 0', color: 'var(--color-text-secondary)', fontSize: '0.875rem', maxWidth: '760px', lineHeight: 1.5 }}>
+              {t('profile.notifChannelsDesc', 'Customize alert delivery channels, sound alerts, digest frequency, and event subscriptions.')}
             </p>
           </div>
         </div>
 
         {/* Global Save & Reset Actions */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <button
             type="button"
             onClick={handleResetDefaults}
             disabled={saving || loading}
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: '7px',
-              padding: '10px 18px', borderRadius: '10px',
-              border: '1px solid var(--glass-border)', background: 'var(--bg-tertiary)',
-              color: 'var(--text-secondary)', fontSize: '0.84rem', fontWeight: 600,
-              cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 2px 6px rgba(0,0,0,0.04)'
-            }}
+            className="btn btn-secondary"
+            style={{ minHeight: '40px', padding: '0 16px', fontSize: '0.875rem', gap: '7px' }}
             title={t('profile.resetDefaults', 'Reset to Defaults')}
           >
             <RotateCcw size={15} />
@@ -326,14 +311,13 @@ export default function NotifPreferencesTab() {
             type="button"
             onClick={handleSave}
             disabled={saving || loading}
+            className="btn btn-primary"
             style={{
-              display: 'inline-flex', alignItems: 'center', gap: '8px',
-              padding: '10px 24px', borderRadius: '10px', border: 'none',
-              background: savedSuccess ? '#10b981' : 'var(--accent-gradient)',
-              color: '#ffffff', fontSize: '0.86rem', fontWeight: 700,
-              cursor: saving ? 'wait' : 'pointer',
-              boxShadow: savedSuccess ? '0 4px 18px rgba(16, 185, 129, 0.4)' : '0 4px 18px rgba(99, 102, 241, 0.4)',
-              transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+              minHeight: '40px',
+              padding: '0 20px',
+              fontSize: '0.875rem',
+              gap: '8px',
+              background: savedSuccess ? 'var(--color-success)' : undefined
             }}
           >
             {saving ? (
@@ -938,19 +922,19 @@ export default function NotifPreferencesTab() {
           </p>
         </div>
 
-        <div style={{ ...glassCard, padding: '0', overflow: 'hidden', background: 'var(--bg-secondary)' }}>
+        <div style={{ ...saasSurface, padding: '0', overflow: 'hidden' }}>
           {loading ? (
-            <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '60px 0' }}>
-              <Loader2 size={32} style={{ animation: 'spin 1s linear infinite', margin: '0 auto 12px', color: '#6366f1' }} />
-              <span style={{ fontSize: '0.88rem' }}>Loading subscription preferences...</span>
+            <div style={{ textAlign: 'center', color: 'var(--color-text-muted)', padding: '56px 0' }}>
+              <Loader2 size={30} style={{ animation: 'spin 1s linear infinite', margin: '0 auto 12px', color: 'var(--color-primary)' }} />
+              <span style={{ fontSize: '0.875rem' }}>Loading subscription preferences...</span>
             </div>
           ) : types.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-muted)' }}>
-              <Sliders size={36} color="rgba(148, 163, 184, 0.3)" style={{ marginBottom: '12px' }} />
-              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+            <div style={{ textAlign: 'center', padding: '56px 20px', color: 'var(--color-text-muted)' }}>
+              <Sliders size={36} style={{ margin: '0 auto 12px', opacity: 0.45 }} />
+              <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--color-text)' }}>
                 No notification types configured
               </div>
-              <div style={{ fontSize: '0.8rem', marginTop: '4px' }}>
+              <div style={{ fontSize: '0.875rem', marginTop: '4px', color: 'var(--color-text-secondary)' }}>
                 System administrators have not defined any notification trigger types yet.
               </div>
             </div>
@@ -959,21 +943,21 @@ export default function NotifPreferencesTab() {
               <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                 <thead>
                   <tr style={{
-                    background: 'rgba(255, 255, 255, 0.02)',
-                    borderBottom: '1px solid var(--glass-border)'
+                    background: 'var(--color-elevated)',
+                    borderBottom: '1px solid var(--color-border-subtle)'
                   }}>
-                    <th style={{ padding: '16px 24px', fontSize: '0.78rem', fontWeight: 800, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', width: '50%' }}>
+                    <th style={{ padding: '16px 24px', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', width: '50%' }}>
                       Notification Event & Description
                     </th>
                     {channels.map(chan => (
                       <th key={chan.id} style={{
-                        padding: '16px 20px', fontSize: '0.78rem', fontWeight: 800,
-                        color: 'var(--text-primary)', textAlign: 'center', width: '25%'
+                        padding: '16px 20px', fontSize: '0.8125rem', fontWeight: 700,
+                        color: 'var(--color-text)', textAlign: 'center', width: '25%'
                       }}>
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            {chan.code === 'EMAIL' ? <Mail size={15} color="#10b981" /> : <Bell size={15} color="#6366f1" />}
-                            <span style={{ textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                            {chan.code === 'EMAIL' ? <Mail size={15} color="var(--color-success)" /> : <Bell size={15} color="var(--color-primary)" />}
+                            <span style={{ textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                               {chan.code === 'EMAIL' ? t('profile.channelEmail', 'Corporate Email') : t('profile.channelInApp', 'In-App Feed')}
                             </span>
                           </div>
@@ -983,21 +967,21 @@ export default function NotifPreferencesTab() {
                               onClick={() => handleBulkToggleChannel(chan.id, true)}
                               style={{
                                 background: 'transparent', border: 'none',
-                                color: chan.code === 'EMAIL' ? '#10b981' : '#818cf8',
-                                fontSize: '0.7rem', cursor: 'pointer', padding: '1px 6px', fontWeight: 800,
+                                color: chan.code === 'EMAIL' ? 'var(--color-success)' : 'var(--color-primary)',
+                                fontSize: '0.75rem', cursor: 'pointer', padding: '1px 6px', fontWeight: 700,
                                 borderRadius: '4px'
                               }}
                               title={`Enable all for ${chan.code}`}
                             >
                               {t('profile.allOn', 'All ON')}
                             </button>
-                            <span style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>&bull;</span>
+                            <span style={{ color: 'var(--color-text-muted)', fontSize: '0.75rem' }}>&bull;</span>
                             <button
                               type="button"
                               onClick={() => handleBulkToggleChannel(chan.id, false)}
                               style={{
-                                background: 'transparent', border: 'none', color: 'var(--text-muted)',
-                                fontSize: '0.7rem', cursor: 'pointer', padding: '1px 6px', fontWeight: 600,
+                                background: 'transparent', border: 'none', color: 'var(--color-text-muted)',
+                                fontSize: '0.75rem', cursor: 'pointer', padding: '1px 6px', fontWeight: 600,
                                 borderRadius: '4px'
                               }}
                               title={`Disable all for ${chan.code}`}
@@ -1017,39 +1001,36 @@ export default function NotifPreferencesTab() {
                       <tr
                         key={type.id}
                         style={{
-                          borderBottom: index < types.length - 1 ? '1px solid var(--glass-border)' : 'none',
-                          background: index % 2 === 0 ? 'transparent' : 'rgba(255, 255, 255, 0.01)',
-                          transition: 'background 0.2s'
+                          borderBottom: index < types.length - 1 ? '1px solid var(--color-border-subtle)' : 'none',
+                          transition: 'background 0.16s'
                         }}
-                        onMouseEnter={e => e.currentTarget.style.background = 'var(--bg-tertiary)'}
-                        onMouseLeave={e => e.currentTarget.style.background = index % 2 === 0 ? 'transparent' : 'rgba(255, 255, 255, 0.01)'}
                       >
                         {/* Event Details */}
-                        <td style={{ padding: '18px 24px' }}>
+                        <td style={{ padding: '16px 24px' }}>
                           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px' }}>
                             <div style={{
                               width: '36px', height: '36px', borderRadius: '10px',
-                              background: 'var(--bg-tertiary)',
+                              background: 'var(--color-elevated)',
                               display: 'flex', alignItems: 'center', justifyContent: 'center',
                               flexShrink: 0, marginTop: '2px',
-                              border: '1px solid var(--glass-border)'
+                              border: '1px solid var(--color-border)'
                             }}>
                               {getEventIcon(type.code)}
                             </div>
                             <div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                <span style={{ fontWeight: 700, fontSize: '0.94rem', color: 'var(--text-primary)' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                <span style={{ fontWeight: 700, fontSize: '0.9375rem', color: 'var(--color-text)' }}>
                                   {type.name}
                                 </span>
                                 <span style={{
-                                  fontFamily: 'monospace', fontSize: '0.68rem',
-                                  color: 'var(--text-muted)', background: 'var(--bg-tertiary)',
-                                  padding: '1px 6px', borderRadius: '4px', border: '1px solid var(--glass-border)'
+                                  fontFamily: "'Fira Code', monospace", fontSize: '0.75rem',
+                                  color: 'var(--color-text-muted)', background: 'var(--color-elevated)',
+                                  padding: '1px 6px', borderRadius: '4px', border: '1px solid var(--color-border)'
                                 }}>
                                   {type.code}
                                 </span>
                               </div>
-                              <div style={{ fontSize: '0.81rem', color: 'var(--text-secondary)', marginTop: '4px', lineHeight: 1.45 }}>
+                              <div style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)', marginTop: '4px', lineHeight: 1.45 }}>
                                 {getEventDescription(type.code)}
                               </div>
                             </div>
@@ -1062,7 +1043,7 @@ export default function NotifPreferencesTab() {
                           const isEnabled = Boolean(matrixState[key]);
 
                           return (
-                            <td key={chan.id} style={{ padding: '18px 20px', textAlign: 'center' }}>
+                            <td key={chan.id} style={{ padding: '16px 20px', textAlign: 'center' }}>
                               <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '5px' }}>
                                 <label style={{
                                   position: 'relative',
@@ -1080,10 +1061,9 @@ export default function NotifPreferencesTab() {
                                   <span style={{
                                     position: 'absolute',
                                     inset: 0,
-                                    backgroundColor: isEnabled ? (chan.code === 'EMAIL' ? '#10b981' : '#6366f1') : 'rgba(148, 163, 184, 0.25)',
+                                    backgroundColor: isEnabled ? (chan.code === 'EMAIL' ? 'var(--color-success)' : 'var(--color-primary)') : 'var(--color-border)',
                                     borderRadius: '34px',
-                                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                                    boxShadow: isEnabled ? `0 0 10px ${chan.code === 'EMAIL' ? 'rgba(16, 185, 129, 0.4)' : 'rgba(99, 102, 241, 0.4)'}` : 'none'
+                                    transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
                                   }}>
                                     <span style={{
                                       position: 'absolute',
@@ -1093,16 +1073,16 @@ export default function NotifPreferencesTab() {
                                       bottom: '3px',
                                       backgroundColor: '#ffffff',
                                       borderRadius: '50%',
-                                      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                                      transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
                                       boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)'
                                     }} />
                                   </span>
                                 </label>
 
                                 <span style={{
-                                  fontSize: '0.7rem',
-                                  fontWeight: 700,
-                                  color: isEnabled ? (chan.code === 'EMAIL' ? '#10b981' : '#818cf8') : 'var(--text-muted)'
+                                  fontSize: '0.75rem',
+                                  fontWeight: 600,
+                                  color: isEnabled ? (chan.code === 'EMAIL' ? 'var(--color-success)' : 'var(--color-primary)') : 'var(--color-text-muted)'
                                 }}>
                                   {isEnabled ? t('profile.subscribed', 'Subscribed') : t('profile.muted', 'Muted')}
                                 </span>

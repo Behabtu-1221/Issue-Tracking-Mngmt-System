@@ -93,6 +93,48 @@ export async function initReportingTables() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
   `);
 
+  // 3b. Reconcile legacy ReportExecutionHistory schema from Database.sql if missing extended columns
+  try {
+    const colRows = await db.query(
+      `SELECT COLUMN_NAME, IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ReportExecutionHistory'`
+    );
+    const colMap = new Map(colRows.map(c => [c.COLUMN_NAME, c]));
+    const requiredCols = [
+      { name: 'SavedReportID', sql: 'SavedReportID BIGINT NULL' },
+      { name: 'TenantID', sql: 'TenantID BIGINT NULL' },
+      { name: 'ReportName', sql: "ReportName VARCHAR(150) NOT NULL DEFAULT 'Scheduled Report'" },
+      { name: 'ReportTypeCode', sql: "ReportTypeCode VARCHAR(50) NOT NULL DEFAULT 'EXECUTIVE_SUMMARY'" },
+      { name: 'TriggerType', sql: "TriggerType VARCHAR(30) NOT NULL DEFAULT 'MANUAL'" },
+      { name: 'ExportFormat', sql: "ExportFormat VARCHAR(20) NOT NULL DEFAULT 'CSV'" },
+      { name: 'RowCount', sql: 'RowCount INT NOT NULL DEFAULT 0' },
+      { name: 'StatusCode', sql: "StatusCode VARCHAR(30) NOT NULL DEFAULT 'SUCCESS'" },
+      { name: 'ExecutedByUserID', sql: 'ExecutedByUserID BIGINT NULL DEFAULT 1' },
+      { name: 'ExecutionStartDateTime', sql: 'ExecutionStartDateTime DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)' },
+      { name: 'ExecutionEndDateTime', sql: 'ExecutionEndDateTime DATETIME(6) NULL' },
+      { name: 'CreatedDate', sql: 'CreatedDate DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)' }
+    ];
+    for (const col of requiredCols) {
+      if (!colMap.has(col.name)) {
+        try {
+          await db.query(`ALTER TABLE ReportExecutionHistory ADD COLUMN ${col.sql}`);
+        } catch (alterErr) {
+          console.warn(`Column add note for ReportExecutionHistory.${col.name}:`, alterErr.message);
+        }
+      }
+    }
+    const schedCol = colMap.get('ReportScheduleID');
+    if (schedCol && schedCol.IS_NULLABLE === 'NO') {
+      try {
+        await db.query('ALTER TABLE ReportExecutionHistory MODIFY COLUMN ReportScheduleID BIGINT NULL');
+      } catch (modErr) {
+        console.warn('Modify ReportScheduleID nullable note:', modErr.message);
+      }
+    }
+  } catch (reconcileErr) {
+    console.warn('ReportExecutionHistory reconcile note:', reconcileErr.message);
+  }
+
   // 4. Performance Indexes on authoritative tables if not existing
   const safeAddIndex = async (tableName, indexName, columns) => {
     try {

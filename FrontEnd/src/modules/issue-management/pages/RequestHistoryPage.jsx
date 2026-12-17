@@ -8,6 +8,7 @@ import {
 import issueManagementApi from '../api/issueManagementApi';
 import { usePermissionContext } from '../../role-permission-management/contexts/PermissionContext';
 import { IssueDetailView } from '../components/IssueDetailView';
+import { SelectDropdown } from '../../../components/common/SelectDropdown';
 import { useTranslation } from '../../../i18n';
 
 export default function RequestHistoryPage() {
@@ -80,7 +81,14 @@ export default function RequestHistoryPage() {
     if (statusFilter === 'RESOLVED' && status !== 'RESOLVED') return false;
     if (statusFilter === 'CANCELLED' && status !== 'CANCELLED') return false;
 
-    if (priorityFilter !== 'ALL' && (item.PriorityCode || '').toUpperCase() !== priorityFilter) return false;
+    if (priorityFilter !== 'ALL') {
+      const pCode = (item.PriorityCode || '').toUpperCase();
+      if (priorityFilter === 'URGENT') {
+        if (pCode !== 'URGENT' && pCode !== 'CRITICAL') return false;
+      } else if (pCode !== priorityFilter) {
+        return false;
+      }
+    }
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -91,6 +99,14 @@ export default function RequestHistoryPage() {
     }
     return true;
   });
+
+  const priorityFilterOptions = [
+    { value: 'ALL', label: `${t('common.all', 'All')} ${t('common.priority', 'Priorities')}` },
+    { value: 'LOW', label: t('issues.priorityLow', 'Low'), dotColor: '#64748b' },
+    { value: 'MEDIUM', label: t('issues.priorityMedium', 'Medium'), dotColor: '#0284c7' },
+    { value: 'HIGH', label: t('issues.priorityHigh', 'High'), dotColor: '#d97706' },
+    { value: 'URGENT', label: t('issues.priorityUrgent', 'Urgent / Critical'), dotColor: '#dc2626' }
+  ];
 
   if (selectedRequest) {
     return (
@@ -110,11 +126,11 @@ export default function RequestHistoryPage() {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h1 style={{ fontSize: '1.8rem', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <History size={26} style={{ color: 'var(--accent-primary)' }} /> {t('nav.requestHistory', 'Request History')} & <span className="glow-text">{t('issues.auditHistory', 'Audit Log')}</span>
+          <h1 style={{ fontFamily: "'Outfit', 'Inter', 'Noto Sans Ethiopic', sans-serif", fontSize: 'clamp(1.6rem, 2.6vw, 2rem)', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--color-text)' }}>
+            <History size={26} style={{ color: 'var(--color-primary)' }} /> {t('nav.requestHistory', 'Request History')}
           </h1>
-          <p style={{ margin: '4px 0 0', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-            {t('issues.historySubtitle', 'Search and filter your historical service requests, resolved tickets, and closed interactions.')}
+          <p style={{ margin: '6px 0 0', color: 'var(--color-text-secondary)', fontSize: '0.9375rem', lineHeight: 1.5 }}>
+            {t('issues.historySubtitle', 'Search and filter your submitted requests, resolved tickets, and closed records.')}
           </p>
         </div>
       </div>
@@ -152,28 +168,24 @@ export default function RequestHistoryPage() {
 
         {/* Priority Filter & Search */}
         <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <select
-            value={priorityFilter}
-            onChange={e => setPriorityFilter(e.target.value)}
-            className="enterprise-input"
-            style={{ width: 'auto', padding: '8px 12px' }}
-          >
-            <option value="ALL">{t('common.all', 'All')} {t('common.priority', 'Priorities')}</option>
-            <option value="LOW">{t('issues.priorityLow', 'Low')}</option>
-            <option value="MEDIUM">{t('issues.priorityMedium', 'Medium')}</option>
-            <option value="HIGH">{t('issues.priorityHigh', 'High')}</option>
-            <option value="URGENT">{t('issues.priorityUrgent', 'Urgent')}</option>
-          </select>
+          <div style={{ minWidth: '175px' }}>
+            <SelectDropdown
+              value={priorityFilter}
+              onChange={setPriorityFilter}
+              options={priorityFilterOptions}
+              searchable={false}
+            />
+          </div>
 
           <div style={{ position: 'relative' }}>
-            <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', zIndex: 1, pointerEvents: 'none' }} />
+            <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', zIndex: 1, pointerEvents: 'none' }} />
             <input
               type="text"
               placeholder={t('dashboard.searchRequests', 'Search historical tickets...')}
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               className="search-input enterprise-input"
-              style={{ width: '250px' }}
+              style={{ width: '240px' }}
             />
           </div>
 
@@ -238,44 +250,29 @@ export default function RequestHistoryPage() {
       {/* History Container */}
       {viewMode === 'table' ? (
         <div className="enterprise-card" style={{ padding: 0, overflow: 'hidden' }}>
-          {/* Table Subheader Bar with Live Count & Horizontal Scroll Cue */}
+          {/* Table Subheader Bar */}
           <div style={{
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            padding: '12px 20px',
+            padding: '13px 20px',
             borderBottom: '1px solid var(--color-border)',
             background: 'var(--color-surface)',
-            fontSize: '0.82rem',
+            fontSize: '0.875rem',
             color: 'var(--color-text-secondary)'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{t('nav.requestHistory', 'Request History & Archive')}</span>
+              <span style={{ fontWeight: 700, color: 'var(--color-text)' }}>{t('nav.requestHistory', 'Request History')}</span>
               <span style={{
-                background: 'rgba(99, 102, 241, 0.12)',
-                color: 'var(--accent-primary)',
-                padding: '2px 8px',
-                borderRadius: '10px',
-                fontSize: '0.75rem',
+                background: 'var(--color-primary-subtle)',
+                color: 'var(--color-primary)',
+                padding: '2px 10px',
+                borderRadius: '999px',
+                fontSize: '0.78rem',
                 fontWeight: 700
               }}>
                 {filteredItems.length} {filteredItems.length === 1 ? t('issues.requestSingle', 'record') : t('issues.requestPlural', 'records')}
               </span>
-            </div>
-
-            <div style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontSize: '0.75rem',
-              color: 'var(--text-muted)',
-              background: 'var(--bg-tertiary)',
-              padding: '4px 10px',
-              borderRadius: '6px',
-              border: '1px solid var(--glass-border)'
-            }}>
-              <MoveHorizontal size={13} color="var(--accent-primary)" />
-              <span>{t('issues.scrollEnabled', 'Horizontal Scroll Enabled')}</span>
             </div>
           </div>
 
@@ -381,22 +378,22 @@ export default function RequestHistoryPage() {
                         </td>
 
                         <td style={{ padding: '14px 18px' }}>
-                          <span style={{ color: item.AssignedTechnicianName ? '#c084fc' : 'var(--text-muted)', fontWeight: item.AssignedTechnicianName ? 600 : 400 }}>
-                            {item.AssignedTechnicianName || 'N/A'}
+                          <span style={{ color: item.AssignedTechnicianName ? 'var(--color-primary)' : 'var(--color-text-muted)', fontWeight: item.AssignedTechnicianName ? 600 : 400 }}>
+                            {item.AssignedTechnicianName || '—'}
                           </span>
                         </td>
 
                         <td style={{ padding: '14px 18px' }}>
-                          <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                            <Calendar size={13} style={{ color: 'var(--text-muted)' }} />
+                          <div style={{ fontSize: '0.84rem', color: 'var(--color-text-secondary)', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                            <Calendar size={13} style={{ color: 'var(--color-text-muted)' }} />
                             {new Date(item.CreatedAt || item.RequestDate || Date.now()).toLocaleDateString()}
                           </div>
                         </td>
 
                         <td style={{ padding: '14px 18px' }}>
-                          <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                          <div style={{ fontSize: '0.84rem', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '5px' }}>
                             <Clock size={13} />
-                            {item.ResolvedDateTime ? new Date(item.ResolvedDateTime).toLocaleDateString() : (item.StatusCode === 'CLOSED' ? t('issues.statusClosed', 'Closed') : t('common.yes', 'Yes'))}
+                            {item.ResolvedDateTime ? new Date(item.ResolvedDateTime).toLocaleDateString() : (item.ClosedDateTime ? new Date(item.ClosedDateTime).toLocaleDateString() : '—')}
                           </div>
                         </td>
 
@@ -476,20 +473,20 @@ export default function RequestHistoryPage() {
                         </span>
 
                         {item.ServiceName && (
-                          <span style={{ fontSize: '0.73rem', color: 'var(--text-muted)', background: 'var(--bg-secondary)', padding: '2px 8px', borderRadius: '4px' }}>
+                          <span style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', background: 'var(--color-elevated)', border: '1px solid var(--color-border)', padding: '2px 9px', borderRadius: '6px', fontWeight: 600 }}>
                             {item.ServiceName}
                           </span>
                         )}
                       </div>
 
-                      <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      <h4 style={{ margin: 0, fontSize: '1.02rem', fontWeight: 700, color: 'var(--color-text)' }}>
                         {item.Title}
                       </h4>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '20px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '20px', fontSize: '0.84rem', color: 'var(--color-text-secondary)', flexWrap: 'wrap' }}>
                         <span>{t('issues.submittedOn', 'Submitted')}: {new Date(item.CreatedAt || item.RequestDate || Date.now()).toLocaleDateString()}</span>
-                        <span>{t('issues.assignedTech', 'Assigned Tech')}: <strong style={{ color: item.AssignedTechnicianName ? '#c084fc' : 'var(--text-muted)' }}>{item.AssignedTechnicianName || 'N/A'}</strong></span>
-                        <span>{t('issues.statusResolved', 'Resolved')} / {t('issues.statusClosed', 'Closed')}: {item.ResolvedDateTime ? new Date(item.ResolvedDateTime).toLocaleDateString() : t('common.yes', 'Yes')}</span>
+                        <span>{t('issues.assignedTech', 'Assigned Tech')}: <strong style={{ color: item.AssignedTechnicianName ? 'var(--color-primary)' : 'var(--color-text-muted)' }}>{item.AssignedTechnicianName || '—'}</strong></span>
+                        <span>{t('issues.statusResolved', 'Resolved')}: {item.ResolvedDateTime ? new Date(item.ResolvedDateTime).toLocaleDateString() : (item.ClosedDateTime ? new Date(item.ClosedDateTime).toLocaleDateString() : '—')}</span>
                       </div>
                     </div>
 

@@ -1,7 +1,8 @@
 import React from 'react';
+import { AlertCircle, CheckCircle2, Clock } from 'lucide-react';
+import { useTranslation } from '../../../../i18n';
 import DistributionBarChart from '../DistributionBarChart';
 import ReportDataTable from '../ReportDataTable';
-import { AlertCircle, CheckCircle2, Clock } from 'lucide-react';
 
 const PRIORITY_BADGES = {
   P1: { bg: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', label: 'P1 - Critical' },
@@ -36,6 +37,7 @@ export default function RequestsTab({
   onPageSizeChange,
   onSortChange
 }) {
+  const { t } = useTranslation();
   const requests = data?.requests || [];
   const total = data?.total || 0;
   const categoryDistribution = data?.categoryDistribution || [];
@@ -44,14 +46,14 @@ export default function RequestsTab({
   const columns = [
     {
       key: 'RequestNumber',
-      label: 'Ticket #',
+      label: t('reporting.requests.ticketNumber', 'Ticket #'),
       sortable: true,
       render: (val, row) => (
         <div>
           <span style={{ fontWeight: 700, color: 'var(--accent-primary, #3b82f6)' }}>{val}</span>
           {row.IsMajorIncident === 1 && (
             <span style={{ marginLeft: '6px', padding: '1px 6px', borderRadius: '8px', fontSize: '0.68rem', fontWeight: 800, background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444' }}>
-              MAJOR
+              {t('reporting.requests.major', 'MAJOR')}
             </span>
           )}
         </div>
@@ -59,7 +61,7 @@ export default function RequestsTab({
     },
     {
       key: 'Title',
-      label: 'Title & Summary',
+      label: t('reporting.requests.titleSummary', 'Title & Summary'),
       sortable: true,
       render: (val) => (
         <div style={{ maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600 }}>
@@ -69,7 +71,7 @@ export default function RequestsTab({
     },
     {
       key: 'PriorityCode',
-      label: 'Priority',
+      label: t('reporting.requests.priority', 'Priority'),
       sortable: true,
       render: (val) => {
         const badge = PRIORITY_BADGES[val] || { bg: 'rgba(148, 163, 184, 0.15)', color: '#64748b', label: val };
@@ -82,7 +84,7 @@ export default function RequestsTab({
     },
     {
       key: 'StatusCode',
-      label: 'Status',
+      label: t('reporting.requests.status', 'Status'),
       sortable: true,
       render: (val) => {
         const badge = STATUS_BADGES[val] || { bg: 'rgba(148, 163, 184, 0.15)', color: '#64748b' };
@@ -93,43 +95,43 @@ export default function RequestsTab({
         );
       }
     },
-    { key: 'TenantName', label: 'Tenant Company', sortable: false },
-    { key: 'DepartmentName', label: 'Responsible Dept', sortable: false },
+    { key: 'TenantName', label: t('reporting.requests.tenantCompany', 'Tenant Company'), sortable: false },
+    { key: 'DepartmentName', label: t('reporting.requests.responsibleDept', 'Responsible Dept'), sortable: false },
     {
       key: 'AssignedTechnicianName',
-      label: 'Assigned Technician',
+      label: t('reporting.requests.assignedTechnician', 'Assigned Technician'),
       sortable: false,
-      render: (val, row) => val ? val : <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>Unassigned</span>
+      render: (val, row) => val ? val : <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>{t('reporting.requests.unassigned', 'Unassigned')}</span>
     },
-    { key: 'RequesterName', label: 'Requester', sortable: false },
+    { key: 'RequesterName', label: t('reporting.requests.requester', 'Requester'), sortable: false },
     {
       key: 'ElapsedHours',
-      label: 'Elapsed Time',
+      label: t('reporting.requests.elapsedTime', 'Elapsed Time'),
       sortable: false,
       render: (val) => `${val || 0} hrs`
     },
     {
       key: 'SLAStatus',
-      label: 'SLA Health',
+      label: t('reporting.requests.slaHealth', 'SLA Health'),
       sortable: false,
       render: (val) => {
         if (val === 'SLA_MET') {
           return (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '10px', fontSize: '0.72rem', fontWeight: 700, background: 'rgba(16, 185, 129, 0.15)', color: '#10b981' }}>
-              <CheckCircle2 size={12} /> Target Met
+              <CheckCircle2 size={12} /> {t('reporting.requests.targetMet', 'Target Met')}
             </span>
           );
         }
         if (val === 'SLA_BREACHED' || val === 'SLA_OVERDUE') {
           return (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '10px', fontSize: '0.72rem', fontWeight: 700, background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444' }}>
-              <AlertCircle size={12} /> Breached
+              <AlertCircle size={12} /> {t('reporting.requests.breached', 'Breached')}
             </span>
           );
         }
         return (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '10px', fontSize: '0.72rem', fontWeight: 700, background: 'rgba(14, 165, 233, 0.15)', color: '#0ea5e9' }}>
-            <Clock size={12} /> On Track
+            <Clock size={12} /> {t('reporting.requests.onTrack', 'On Track')}
           </span>
         );
       }
@@ -142,7 +144,7 @@ export default function RequestsTab({
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: '20px' }}>
         <DistributionBarChart
           items={categoryDistribution}
-          title="Top Request Categories"
+          title={t('reporting.requests.categoryDist', 'Top Request Categories')}
           type="category"
           labelKey="CategoryName"
           valueKey="Count"
@@ -150,7 +152,7 @@ export default function RequestsTab({
 
         <DistributionBarChart
           items={channelDistribution}
-          title="Submission Channels"
+          title={t('reporting.requests.channelDist', 'Submission Channels')}
           type="generic"
           labelKey="ChannelCode"
           valueKey="Count"
@@ -159,7 +161,7 @@ export default function RequestsTab({
 
       {/* Paginated Detailed Request Table */}
       <ReportDataTable
-        title="Issue Requests Directory & SLA Tracking"
+        title={t('reporting.tabs.requests', 'Issue Requests Directory & SLA Tracking')}
         columns={columns}
         data={requests}
         totalCount={total}

@@ -1,9 +1,11 @@
 import React from 'react';
 import { Users, Wrench, Clock, CheckSquare, Inbox, Activity, AlertCircle } from 'lucide-react';
+import { useTranslation } from '../../../../i18n';
 import KPICard from '../KPICard';
 import ReportDataTable from '../ReportDataTable';
 
 export default function WorkloadTab({ data, loading, filters }) {
+  const { t } = useTranslation();
   const summary = data?.summary || {};
   const technicianWorkload = data?.technicianWorkload || [];
   const teamWorkload = data?.teamWorkload || [];
@@ -11,7 +13,7 @@ export default function WorkloadTab({ data, loading, filters }) {
   const techColumns = [
     {
       key: 'TechnicianName',
-      label: 'Technician',
+      label: t('reporting.workload.technician', 'Technician'),
       sortable: true,
       render: (val, row) => {
         const initials = (val || 'Tech')
@@ -45,11 +47,11 @@ export default function WorkloadTab({ data, loading, filters }) {
         );
       }
     },
-    { key: 'TeamName', label: 'Team', sortable: true },
-    { key: 'DepartmentName', label: 'Department', sortable: true },
+    { key: 'TeamName', label: t('reporting.workload.team', 'Team'), sortable: true },
+    { key: 'DepartmentName', label: t('reporting.workload.department', 'Department'), sortable: true },
     {
       key: 'ActiveWorkload',
-      label: 'Active Queue & Load',
+      label: t('reporting.workload.activeQueueLoad', 'Active Queue & Load'),
       sortable: true,
       render: (val) => {
         const count = val || 0;
@@ -57,7 +59,11 @@ export default function WorkloadTab({ data, loading, filters }) {
         const isMed = count >= 3;
         const color = isHigh ? '#ef4444' : isMed ? '#f59e0b' : '#10b981';
         const bg = isHigh ? 'rgba(239, 68, 68, 0.15)' : isMed ? 'rgba(245, 158, 11, 0.15)' : 'rgba(16, 185, 129, 0.15)';
-        const label = isHigh ? 'Overloaded' : isMed ? 'Moderate' : 'Optimal';
+        const label = isHigh
+          ? t('reporting.workload.overloaded', 'Overloaded')
+          : isMed
+            ? t('reporting.workload.moderate', 'Moderate')
+            : t('reporting.workload.optimal', 'Optimal');
 
         return (
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -70,7 +76,7 @@ export default function WorkloadTab({ data, loading, filters }) {
     },
     {
       key: 'CompletedTasks',
-      label: 'Resolved Total',
+      label: t('reporting.workload.resolvedTotal', 'Resolved Total'),
       sortable: true,
       render: (val) => (
         <span style={{ fontWeight: 700, color: 'var(--color-success, #10b981)' }}>
@@ -78,21 +84,21 @@ export default function WorkloadTab({ data, loading, filters }) {
         </span>
       )
     },
-    { key: 'TotalAssigned', label: 'Total Assigned', sortable: true },
+    { key: 'TotalAssigned', label: t('reporting.departments.totalVolume', 'Total Assigned'), sortable: true },
     {
       key: 'AvgCompletionHours',
-      label: 'Avg Turnaround',
+      label: t('reporting.kpis.avgTurnaround', 'Avg Turnaround'),
       sortable: true,
       render: (val) => `${val || 0} hrs`
     }
   ];
 
   const teamColumns = [
-    { key: 'TeamName', label: 'Team Name', sortable: true },
-    { key: 'DepartmentName', label: 'Department', sortable: true },
+    { key: 'TeamName', label: t('reporting.workload.teamName', 'Team Name'), sortable: true },
+    { key: 'DepartmentName', label: t('reporting.workload.department', 'Department'), sortable: true },
     {
       key: 'ActiveWorkload',
-      label: 'Active Queue',
+      label: t('reporting.kpis.activeOpen', 'Active Queue'),
       sortable: true,
       render: (val) => (
         <span style={{ padding: '3px 10px', borderRadius: '12px', fontSize: '0.78rem', fontWeight: 800, background: 'rgba(59, 130, 246, 0.15)', color: '#3b82f6' }}>
@@ -100,8 +106,8 @@ export default function WorkloadTab({ data, loading, filters }) {
         </span>
       )
     },
-    { key: 'CompletedWork', label: 'Resolved Tickets', sortable: true },
-    { key: 'TotalAssignments', label: 'Total Handled', sortable: true }
+    { key: 'CompletedWork', label: t('reporting.workload.resolvedTotal', 'Resolved Tickets'), sortable: true },
+    { key: 'TotalAssignments', label: t('reporting.departments.totalVolume', 'Total Handled'), sortable: true }
   ];
 
   return (
@@ -109,7 +115,7 @@ export default function WorkloadTab({ data, loading, filters }) {
       {/* KPI Workload Summary Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
         <KPICard
-          title="Assigned Requests"
+          title={t('reporting.requests.status', 'Assigned Requests')}
           value={loading ? '...' : summary.assignedRequests || 0}
           subtext="Routed to technicians or teams"
           icon={Users}
@@ -120,7 +126,7 @@ export default function WorkloadTab({ data, loading, filters }) {
         />
 
         <KPICard
-          title="Unassigned Backlog"
+          title={t('reporting.requests.unassigned', 'Unassigned Backlog')}
           value={loading ? '...' : summary.unassignedBacklog || 0}
           subtext="Awaiting dispatcher assignment"
           icon={Inbox}
@@ -131,17 +137,17 @@ export default function WorkloadTab({ data, loading, filters }) {
         />
 
         <KPICard
-          title="Active In Progress"
+          title={t('reporting.kpis.activeOpen', 'Active In Progress')}
           value={loading ? '...' : summary.activeInProgress || 0}
           subtext="Currently undergoing field work"
           icon={Wrench}
-          iconBg="rgba(14, 165, 233, 0.15)"
+          iconBg="rgba(14 ease, 165, 233, 0.15)"
           iconColor="#0ea5e9"
           accentColor="#0ea5e9"
         />
 
         <KPICard
-          title="Completed Assignments"
+          title={t('reporting.workload.resolvedTotal', 'Completed Assignments')}
           value={loading ? '...' : summary.completedAssignments || 0}
           subtext="Successfully closed tasks"
           icon={CheckSquare}
@@ -153,7 +159,7 @@ export default function WorkloadTab({ data, loading, filters }) {
 
       {/* Technician Workload Table */}
       <ReportDataTable
-        title="Technician Workload Balance & Capacity Index"
+        title={t('reporting.tabs.workload', 'Technician Workload Balance & Capacity Index')}
         columns={techColumns}
         data={technicianWorkload}
         reportType="WORKLOAD_ANALYTICS"
@@ -163,7 +169,7 @@ export default function WorkloadTab({ data, loading, filters }) {
 
       {/* Team Workload Table */}
       <ReportDataTable
-        title="Team Allocation & Capacity Matrix"
+        title={t('reporting.workload.teamWorkload', 'Team Allocation & Capacity Matrix')}
         columns={teamColumns}
         data={teamWorkload}
         reportType="WORKLOAD_ANALYTICS"

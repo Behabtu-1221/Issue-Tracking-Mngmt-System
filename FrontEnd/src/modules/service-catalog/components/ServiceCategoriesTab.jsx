@@ -35,8 +35,16 @@ export default function ServiceCategoriesTab({ onCategoryUpdated }) {
   const navigate = useNavigate();
   const { user, isParkAdmin, isCompanyAdmin, hasPermission } = usePermissionContext();
   const roleCode = (user?.userTypeCode || user?.UserTypeCode || (user?.roles && user?.roles[0]?.RoleCode) || '').toUpperCase();
-  const isEmployee = roleCode === 'EMPLOYEE' || (!isParkAdmin && !isCompanyAdmin && !hasPermission('Service.Create'));
-  const canManageCategories = !isEmployee && (hasPermission('Service.Create') || hasPermission('Service.Update') || isParkAdmin || isCompanyAdmin);
+  const isTenantOrRequester = Boolean(
+    isCompanyAdmin ||
+    user?.TenantID != null ||
+    user?.tenantId != null ||
+    ['EMPLOYEE', 'TECHNICIAN', 'PARK_TECHNICIAN', 'TENANT_REPRESENTATIVE', 'TENANT_ADMIN', 'COMPANY_ADMIN'].includes(roleCode)
+  );
+  const canCreateCategory = !isTenantOrRequester && (isParkAdmin || hasPermission('Service.Create'));
+  const canEditCategory = !isTenantOrRequester && (isParkAdmin || hasPermission('Service.Update'));
+  const canDeleteCategory = !isTenantOrRequester && (isParkAdmin || hasPermission('Service.Delete'));
+  const canManageCategories = canCreateCategory || canEditCategory || canDeleteCategory;
 
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -70,9 +78,11 @@ export default function ServiceCategoriesTab({ onCategoryUpdated }) {
 
   useEffect(() => {
     fetchCategories();
-    fetchParks();
-    fetchDepartments();
-  }, []);
+    if (canManageCategories) {
+      fetchParks();
+      fetchDepartments();
+    }
+  }, [canManageCategories]);
 
   const fetchParks = async () => {
     try {
@@ -248,40 +258,29 @@ export default function ServiceCategoriesTab({ onCategoryUpdated }) {
 
       {/* Action Bar */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
-        <div style={{ position: 'relative', minWidth: '300px', flex: 1 }}>
-          <Search size={18} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+        <div style={{ position: 'relative', minWidth: '260px', flex: '1 1 300px', maxWidth: '460px' }}>
+          <Search size={16} style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', pointerEvents: 'none' }} />
           <input
             type="text"
+            className="enterprise-input search-input"
             placeholder={t('catalog.categoriesTab.searchPlaceholder', 'Search categories by name, code, description...')}
             value={search}
             onChange={handleSearchChange}
-            style={{
-              width: '100%',
-              padding: '10px 14px 10px 42px',
-              backgroundColor: 'rgba(255, 255, 255, 0.05)',
-              border: '1px solid var(--glass-border)',
-              borderRadius: 'var(--border-radius-sm)',
-              color: 'var(--text-primary)',
-              fontSize: '0.9rem'
-            }}
+            style={{ width: '100%', paddingLeft: '40px', fontSize: '0.9rem' }}
           />
         </div>
 
-        {canManageCategories && (
+        {canCreateCategory && (
           <button
+            type="button"
             onClick={() => handleOpenModal()}
+            className="btn btn-primary"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: '8px',
               padding: '10px 20px',
-              background: 'var(--accent-gradient)',
-              border: 'none',
-              borderRadius: 'var(--border-radius-sm)',
-              color: '#fff',
-              fontWeight: '600',
-              cursor: 'pointer',
-              boxShadow: 'var(--shadow-lg)'
+              fontWeight: 600
             }}
           >
             <Plus size={18} />
@@ -292,49 +291,53 @@ export default function ServiceCategoriesTab({ onCategoryUpdated }) {
 
       {/* Notifications */}
       {error && (
-        <div style={{ padding: '12px 16px', borderRadius: 'var(--border-radius-sm)', backgroundColor: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#ef4444', fontSize: '0.9rem' }}>
+        <div style={{ padding: '12px 16px', borderRadius: '10px', backgroundColor: 'var(--color-error-bg)', border: '1px solid var(--color-error-border)', color: 'var(--color-error)', fontSize: '0.875rem' }}>
           {error}
         </div>
       )}
       {success && (
-        <div style={{ padding: '12px 16px', borderRadius: 'var(--border-radius-sm)', backgroundColor: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.3)', color: '#10b981', fontSize: '0.9rem' }}>
+        <div style={{ padding: '12px 16px', borderRadius: '10px', backgroundColor: 'var(--color-success-bg)', border: '1px solid var(--color-success-border)', color: 'var(--color-success)', fontSize: '0.875rem' }}>
           {success}
         </div>
       )}
 
       {/* Categories Grid */}
       {loading ? (
-        <div style={{ padding: '40px', textStyle: 'center', color: 'var(--text-muted)' }}>{t('catalog.categoriesTab.loading', 'Loading categories...')}</div>
-      ) : categories.length === 0 ? (
-        <div className="glass-panel" style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
-          {t('catalog.categoriesTab.noCategories', 'No service categories found. Click "Create Category" to get started.')}
+        <div style={{ padding: '48px', textAlign: 'center', color: 'var(--color-text-muted)', fontSize: '0.9375rem' }}>
+          {t('catalog.categoriesTab.loading', 'Loading categories...')}
+        </div>
+      ) : categories.filter(cat => canManageCategories || Number(cat.IsActive) !== 0).length === 0 ? (
+        <div className="req-composer-card" style={{ padding: '48px', textAlign: 'center', color: 'var(--color-text-muted)', fontSize: '0.9375rem' }}>
+          {canManageCategories
+            ? t('catalog.categoriesTab.noCategories', 'No service categories found. Click "Create Category" to get started.')
+            : t('catalog.categoriesTab.noActiveCategories', 'No active service categories found.')}
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '20px' }}>
-          {categories.map((cat) => (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: '18px' }}>
+          {categories.filter(cat => canManageCategories || Number(cat.IsActive) !== 0).map((cat) => (
             <div
               key={cat.ServiceCategoryID}
-              className="glass-panel"
+              className="req-composer-card"
               style={{
                 padding: '20px',
-                borderRadius: 'var(--border-radius-md)',
+                borderRadius: '16px',
                 display: 'flex',
                 flexDirection: 'column',
-                justify: 'space-between',
-                transition: 'all 0.2s ease',
-                border: '1px solid var(--glass-border)',
-                background: 'var(--glass-bg)'
+                justifyContent: 'space-between',
+                transition: 'all 0.2s ease'
               }}
             >
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{ padding: '10px', borderRadius: '10px', background: 'rgba(138, 75, 255, 0.15)', color: 'var(--accent-primary)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', marginBottom: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                    <div style={{ padding: '10px', borderRadius: '10px', background: 'var(--color-primary-subtle)', color: 'var(--color-primary)', border: '1px solid var(--color-primary-border)', flexShrink: 0 }}>
                       <FolderKanban size={20} />
                     </div>
-                    <div>
-                      <h3 style={{ fontSize: '1.1rem', fontWeight: '700', margin: 0 }}>{cat.CategoryName}</h3>
-                      <span style={{ fontSize: '0.75rem', fontFamily: 'monospace', color: 'var(--accent-secondary)' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <h3 style={{ fontSize: '1.0625rem', fontWeight: 700, margin: 0, color: 'var(--color-text)', fontFamily: "'Outfit', sans-serif" }}>
+                        {cat.CategoryName}
+                      </h3>
+                      <span style={{ fontSize: '0.75rem', fontFamily: "'Fira Code', monospace", color: 'var(--color-text-muted)' }}>
                         {cat.CategoryCode}
                       </span>
                     </div>
@@ -346,11 +349,13 @@ export default function ServiceCategoriesTab({ onCategoryUpdated }) {
                       alignItems: 'center',
                       gap: '4px',
                       padding: '4px 10px',
-                      borderRadius: '20px',
+                      borderRadius: '999px',
                       fontSize: '0.75rem',
-                      fontWeight: '600',
-                      backgroundColor: cat.IsActive ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                      color: cat.IsActive ? '#10b981' : '#ef4444'
+                      fontWeight: 600,
+                      flexShrink: 0,
+                      backgroundColor: cat.IsActive ? 'var(--color-success-bg)' : 'var(--color-error-bg)',
+                      color: cat.IsActive ? 'var(--color-success)' : 'var(--color-error)',
+                      border: `1px solid ${cat.IsActive ? 'var(--color-success-border)' : 'var(--color-error-border)'}`
                     }}
                   >
                     {cat.IsActive ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
@@ -358,71 +363,86 @@ export default function ServiceCategoriesTab({ onCategoryUpdated }) {
                   </span>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '12px' }}>
-                  {(cat.BusinessParkName || cat.TenantName) && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: 'var(--accent-secondary)' }}>
-                      <Building2 size={13} />
-                      <span>🏞️ {cat.BusinessParkName || cat.TenantName}</span>
-                    </div>
-                  )}
-
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    fontSize: '0.78rem',
-                    background: 'rgba(255, 255, 255, 0.03)',
-                    padding: '6px 10px',
-                    borderRadius: '6px',
-                    border: '1px solid var(--glass-border)'
-                  }}>
-                    <ArrowRight size={12} color="var(--accent-primary)" />
-                    <span style={{ color: 'var(--text-muted)' }}>{t('catalog.categoriesTab.ticketRouting', 'Ticket Routing:')}</span>
-                    {cat.RoutedDepartmentName ? (
-                      <span style={{ color: '#60a5fa', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                        <Building2 size={12} /> {cat.RoutedDepartmentName}
-                      </span>
-                    ) : (
-                      <span style={{ color: '#f59e0b', fontStyle: 'italic' }}>{t('catalog.categoriesTab.unmappedRouting', 'Unmapped (No auto-dispatch)')}</span>
+                {canManageCategories && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '12px' }}>
+                    {(cat.BusinessParkName || cat.TenantName) && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
+                        <Building2 size={13} />
+                        <span>{cat.BusinessParkName || cat.TenantName}</span>
+                      </div>
                     )}
-                  </div>
-                </div>
 
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '16px', lineHeight: '1.4' }}>
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      fontSize: '0.8125rem',
+                      background: 'var(--color-elevated)',
+                      padding: '6px 10px',
+                      borderRadius: '8px',
+                      border: '1px solid var(--color-border-subtle)'
+                    }}>
+                      <ArrowRight size={12} color="var(--color-primary)" />
+                      <span style={{ color: 'var(--color-text-muted)' }}>{t('catalog.categoriesTab.ticketRouting', 'Ticket Routing:')}</span>
+                      {cat.RoutedDepartmentName ? (
+                        <span style={{ color: 'var(--color-info)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <Building2 size={12} /> {cat.RoutedDepartmentName}
+                        </span>
+                      ) : (
+                        <span style={{ color: 'var(--color-warning)', fontStyle: 'italic' }}>{t('catalog.categoriesTab.unmappedRouting', 'Unmapped (No auto-dispatch)')}</span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <p style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)', marginBottom: '16px', lineHeight: 1.55 }}>
                   {cat.Description || t('catalog.servicesTab.noDescription', 'No description provided.')}
                 </p>
               </div>
 
-              <div style={{ borderTop: '1px solid var(--glass-border)', paddingTop: '12px', marginTop: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                  <Layers size={14} style={{ display: 'inline', marginRight: '4px', verticalAlign: 'middle' }} />
-                  <strong>{cat.ServiceCount || 0}</strong> {t('catalog.categoriesTab.servicesOfferedCount', { count: cat.ServiceCount || 0 }, '{count} Services Offered')}
+              <div style={{ borderTop: '1px solid var(--color-border-subtle)', paddingTop: '12px', marginTop: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>
+                  <Layers size={14} style={{ display: 'inline', marginRight: '5px', verticalAlign: 'middle' }} />
+                  <strong style={{ color: 'var(--color-text)' }}>{cat.ServiceCount || 0}</strong> {t('catalog.categoriesTab.servicesOfferedCount', { count: cat.ServiceCount || 0 }, '{count} Services Offered')}
                 </span>
 
                 <ActionGroup align="right">
                   {canManageCategories ? (
                     <>
-                      <ActionButton
-                        variant="edit"
-                        label={t('catalog.categoriesTab.edit', 'Edit')}
-                        onClick={() => handleOpenModal(cat)}
-                        title={t('catalog.categoriesTab.edit', 'Edit')}
-                      />
-                      <ActionButton
-                        variant="delete"
-                        label={t('catalog.categoriesTab.delete', 'Delete')}
-                        onClick={() => handleDelete(cat.ServiceCategoryID, cat.CategoryName, cat.ServiceCount)}
-                        title={t('catalog.categoriesTab.delete', 'Delete')}
-                      />
+                      {canEditCategory && (
+                        <ActionButton
+                          variant="edit"
+                          label={t('catalog.categoriesTab.edit', 'Edit')}
+                          onClick={() => handleOpenModal(cat)}
+                          title={t('catalog.categoriesTab.edit', 'Edit')}
+                        />
+                      )}
+                      {canDeleteCategory && (
+                        <ActionButton
+                          variant="delete"
+                          label={t('catalog.categoriesTab.delete', 'Delete')}
+                          onClick={() => handleDelete(cat.ServiceCategoryID, cat.CategoryName, cat.ServiceCount)}
+                          title={t('catalog.categoriesTab.delete', 'Delete')}
+                        />
+                      )}
                     </>
                   ) : (
-                    <ActionButton
-                      variant="primary"
-                      label={t('catalog.viewCategoryServices', 'Browse Services')}
-                      onClick={() => navigate(`/services/directory?category=${cat.ServiceCategoryID}`)}
-                      title={t('catalog.viewCategoryServices', 'Browse Services')}
-                      icon={<Layers size={13} />}
-                    />
+                    <>
+                      <ActionButton
+                        variant="primary"
+                        label={t('catalog.viewCategoryServices', 'Browse Services')}
+                        onClick={() => navigate(`/services/directory?category=${cat.ServiceCategoryID}`)}
+                        title={t('catalog.viewCategoryServices', 'Browse Services')}
+                        icon={<Layers size={13} />}
+                      />
+                      <ActionButton
+                        variant="success"
+                        label={t('catalog.requestBtn', 'Request')}
+                        onClick={() => navigate(`/issues/create?categoryId=${cat.ServiceCategoryID}`)}
+                        title={t('catalog.requestCategoryService', 'Request a service in this category')}
+                        icon={<Plus size={13} />}
+                      />
+                    </>
                   )}
                 </ActionGroup>
               </div>
@@ -432,7 +452,7 @@ export default function ServiceCategoriesTab({ onCategoryUpdated }) {
       )}
 
       {/* CREATE / EDIT CATEGORY MODAL */}
-      {modalOpen && canManageCategories && (
+      {modalOpen && (canCreateCategory || canEditCategory) && (
         <div 
           onClick={() => setModalOpen(false)}
           style={{

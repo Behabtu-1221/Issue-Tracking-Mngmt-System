@@ -1,5 +1,6 @@
 import React from 'react';
 import { Calendar, Filter, RefreshCw, Bookmark, X, Search, Tag, Building2, SlidersHorizontal } from 'lucide-react';
+import { useTranslation } from '../../../i18n';
 
 const DATE_PRESETS = [
   { id: 'TODAY', label: 'Today' },
@@ -19,9 +20,25 @@ export default function ReportingFilterBar({
   onSavePreset,
   loading = false,
   isParkAdmin = false,
+  canFilterTenants = isParkAdmin,
+  canFilterDepartments = true,
   tenants = [],
-  departments = []
+  departments = [],
+  categories = []
 }) {
+  const { t } = useTranslation();
+
+  const datePresets = [
+    { id: 'ALL', label: t('reporting.timeframe.all', 'All Time') },
+    { id: 'TODAY', label: t('reporting.timeframe.today', 'Today') },
+    { id: '7D', label: t('reporting.timeframe.7d', 'Last 7 Days') },
+    { id: '30D', label: t('reporting.timeframe.30d', 'Last 30 Days') },
+    { id: '90D', label: t('reporting.timeframe.90d', 'Last 90 Days') },
+    { id: 'YTD', label: t('reporting.timeframe.ytd', 'Year to Date') },
+    { id: '1Y', label: t('reporting.timeframe.1y', 'Last 1 Year') },
+    { id: 'CUSTOM', label: t('reporting.timeframe.custom', 'Custom Range') }
+  ];
+
   const handlePresetClick = (presetId) => {
     onChange({ ...filters, dateRange: presetId });
   };
@@ -31,20 +48,29 @@ export default function ReportingFilterBar({
   };
 
   const clearFilterField = (field) => {
-    onChange({ ...filters, [field]: '' });
+    if (field === 'categoryId') {
+      onChange({ ...filters, categoryId: '', serviceCategoryId: '' });
+    } else {
+      onChange({ ...filters, [field]: '' });
+    }
   };
 
   // Calculate active filter count
   const activeFilters = [];
-  if (filters.priority) activeFilters.push({ key: 'priority', label: `Priority: ${filters.priority}` });
-  if (filters.status) activeFilters.push({ key: 'status', label: `Status: ${filters.status}` });
+  if (filters.priority) activeFilters.push({ key: 'priority', label: `${t('reporting.filters.priority', 'Priority')}: ${filters.priority}` });
+  if (filters.status) activeFilters.push({ key: 'status', label: `${t('reporting.filters.status', 'Status')}: ${filters.status}` });
   if (filters.tenantId) {
-    const t = tenants.find(item => String(item.TenantID) === String(filters.tenantId));
-    activeFilters.push({ key: 'tenantId', label: `Tenant: ${t ? t.CompanyName : filters.tenantId}` });
+    const tItem = tenants.find(item => String(item.TenantID) === String(filters.tenantId));
+    activeFilters.push({ key: 'tenantId', label: `${t('reporting.filters.tenantCompany', 'Tenant')}: ${tItem ? tItem.CompanyName : filters.tenantId}` });
   }
   if (filters.departmentId) {
     const d = departments.find(item => String(item.DepartmentID) === String(filters.departmentId));
-    activeFilters.push({ key: 'departmentId', label: `Dept: ${d ? d.DepartmentName : filters.departmentId}` });
+    activeFilters.push({ key: 'departmentId', label: `${t('reporting.filters.department', 'Dept')}: ${d ? d.DepartmentName : filters.departmentId}` });
+  }
+  if (filters.categoryId || filters.serviceCategoryId) {
+    const catId = filters.categoryId || filters.serviceCategoryId;
+    const cat = categories.find(item => String(item.ServiceCategoryID) === String(catId));
+    activeFilters.push({ key: 'categoryId', label: `${t('reporting.filters.category', 'Category')}: ${cat ? cat.CategoryName : catId}` });
   }
   if (filters.search) activeFilters.push({ key: 'search', label: `Search: "${filters.search}"` });
 
@@ -62,10 +88,10 @@ export default function ReportingFilterBar({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <span style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-            <Calendar size={14} /> Timeframe:
+            <Calendar size={14} /> {t('reporting.timeframe.label', 'Timeframe:')}
           </span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-            {DATE_PRESETS.map((p) => {
+            {datePresets.map((p) => {
               const isActive = (filters.dateRange || '30D') === p.id;
               return (
                 <button
@@ -111,7 +137,7 @@ export default function ReportingFilterBar({
                 fontWeight: 600
               }}
             >
-              <Bookmark size={13} /> Save Current Preset
+              <Bookmark size={13} /> {t('reporting.filters.savePreset', 'Save Current Preset')}
             </button>
           )}
         </div>
@@ -130,7 +156,7 @@ export default function ReportingFilterBar({
           border: '1px dashed rgba(59, 130, 246, 0.35)'
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>Start Date:</span>
+            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>{t('reporting.timeframe.startDate', 'Start Date:')}</span>
             <input
               type="date"
               value={filters.startDate ? filters.startDate.slice(0, 10) : ''}
@@ -140,7 +166,7 @@ export default function ReportingFilterBar({
             />
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>End Date:</span>
+            <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>{t('reporting.timeframe.endDate', 'End Date:')}</span>
             <input
               type="date"
               value={filters.endDate ? filters.endDate.slice(0, 10) : ''}
@@ -154,11 +180,30 @@ export default function ReportingFilterBar({
 
       {/* Selectors Grid */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '12px', alignItems: 'flex-end' }}>
-        {/* Tenant Filter (Park Admins only) */}
-        {isParkAdmin && (
+        {/* Search Keyword */}
+        <div>
+          <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+            {t('reporting.filters.search', 'Search Keyword')}
+          </label>
+          <div style={{ position: 'relative' }}>
+            <Search size={13} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }} />
+            <input
+              type="text"
+              value={filters.search || ''}
+              onChange={(e) => handleInputChange('search', e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && onApply) onApply(); }}
+              placeholder={t('reporting.filters.searchPlaceholder', 'Ticket #, title, actor...')}
+              className="form-control"
+              style={{ width: '100%', padding: '7px 10px 7px 30px', fontSize: '0.82rem', borderRadius: '8px' }}
+            />
+          </div>
+        </div>
+
+        {/* Tenant Filter (Park Admins & Dept Managers) */}
+        {canFilterTenants && (
           <div>
             <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
-              Tenant Company
+              {t('reporting.filters.tenantCompany', 'Tenant Company')}
             </label>
             <select
               value={filters.tenantId || ''}
@@ -166,7 +211,7 @@ export default function ReportingFilterBar({
               className="form-control"
               style={{ width: '100%', padding: '7px 10px', fontSize: '0.82rem', borderRadius: '8px' }}
             >
-              <option value="">All Tenant Companies</option>
+              <option value="">{t('reporting.filters.allTenants', 'All Tenant Companies')}</option>
               {tenants.map((t) => (
                 <option key={t.TenantID} value={t.TenantID}>{t.CompanyName}</option>
               ))}
@@ -175,19 +220,44 @@ export default function ReportingFilterBar({
         )}
 
         {/* Department Filter */}
+        {canFilterDepartments && (
+          <div>
+            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
+              {t('reporting.filters.department', 'Responsible Department')}
+            </label>
+            <select
+              value={filters.departmentId || ''}
+              onChange={(e) => handleInputChange('departmentId', e.target.value)}
+              className="form-control"
+              style={{ width: '100%', padding: '7px 10px', fontSize: '0.82rem', borderRadius: '8px' }}
+            >
+              <option value="">{t('reporting.filters.allDepartments', 'All Departments')}</option>
+              {departments.map((d) => (
+                <option key={d.DepartmentID} value={d.DepartmentID}>{d.DepartmentName}</option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {/* Service Category Filter */}
         <div>
           <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
-            Responsible Department
+            {t('reporting.filters.category', 'Service Category')}
           </label>
           <select
-            value={filters.departmentId || ''}
-            onChange={(e) => handleInputChange('departmentId', e.target.value)}
+            value={filters.categoryId || filters.serviceCategoryId || ''}
+            onChange={(e) => {
+              const val = e.target.value;
+              onChange({ ...filters, categoryId: val, serviceCategoryId: val });
+            }}
             className="form-control"
             style={{ width: '100%', padding: '7px 10px', fontSize: '0.82rem', borderRadius: '8px' }}
           >
-            <option value="">All Departments</option>
-            {departments.map((d) => (
-              <option key={d.DepartmentID} value={d.DepartmentID}>{d.DepartmentName}</option>
+            <option value="">{t('reporting.filters.allCategories', 'All Categories')}</option>
+            {categories.map((c) => (
+              <option key={c.ServiceCategoryID} value={c.ServiceCategoryID}>
+                {c.CategoryName}
+              </option>
             ))}
           </select>
         </div>
@@ -195,7 +265,7 @@ export default function ReportingFilterBar({
         {/* Priority Filter */}
         <div>
           <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
-            Priority Level
+            {t('reporting.filters.priority', 'Priority Level')}
           </label>
           <select
             value={filters.priority || ''}
@@ -203,18 +273,18 @@ export default function ReportingFilterBar({
             className="form-control"
             style={{ width: '100%', padding: '7px 10px', fontSize: '0.82rem', borderRadius: '8px' }}
           >
-            <option value="">All Priorities</option>
-            <option value="P1">P1 - Critical</option>
-            <option value="P2">P2 - High</option>
-            <option value="P3">P3 - Medium</option>
-            <option value="P4">P4 - Low</option>
+            <option value="">{t('reporting.filters.allPriorities', 'All Priorities')}</option>
+            <option value="CRITICAL">Critical (P1)</option>
+            <option value="HIGH">High (P2)</option>
+            <option value="MEDIUM">Medium (P3)</option>
+            <option value="LOW">Low (P4)</option>
           </select>
         </div>
 
         {/* Status Filter */}
         <div>
           <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '4px' }}>
-            Ticket Status
+            {t('reporting.filters.status', 'Ticket Status')}
           </label>
           <select
             value={filters.status || ''}
@@ -222,7 +292,7 @@ export default function ReportingFilterBar({
             className="form-control"
             style={{ width: '100%', padding: '7px 10px', fontSize: '0.82rem', borderRadius: '8px' }}
           >
-            <option value="">All Statuses</option>
+            <option value="">{t('reporting.filters.allStatuses', 'All Statuses')}</option>
             <option value="NEW">New / Submitted</option>
             <option value="ASSIGNED">Assigned</option>
             <option value="IN_PROGRESS">In Progress</option>
@@ -253,7 +323,7 @@ export default function ReportingFilterBar({
             }}
           >
             {loading ? <RefreshCw size={14} className="spin" /> : <Filter size={14} />}
-            {loading ? 'Applying...' : 'Apply Filters'}
+            {loading ? t('reporting.filters.applying', 'Applying...') : t('reporting.filters.apply', 'Apply Filters')}
           </button>
 
           <button
@@ -261,7 +331,7 @@ export default function ReportingFilterBar({
             onClick={onReset}
             disabled={loading}
             className="btn btn-outline"
-            title="Reset Filters to Default"
+            title={t('reporting.filters.reset', 'Reset Filters to Default')}
             style={{
               padding: '8px 12px',
               fontSize: '0.82rem',
@@ -280,7 +350,7 @@ export default function ReportingFilterBar({
       {activeFilters.length > 0 && (
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', paddingTop: '8px', borderTop: '1px solid rgba(148, 163, 184, 0.12)' }}>
           <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-            Active ({activeFilters.length}):
+            {t('reporting.filters.active', 'Active')} ({activeFilters.length}):
           </span>
           {activeFilters.map((f) => (
             <span
@@ -328,7 +398,7 @@ export default function ReportingFilterBar({
               marginLeft: '4px'
             }}
           >
-            Clear all
+            {t('reporting.filters.clearAll', 'Clear all')}
           </button>
         </div>
       )}

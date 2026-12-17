@@ -1,22 +1,40 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  X, Plus, AlertTriangle, Paperclip, FileText, Trash2,
-  Shield, Clock, Sparkles, Layers, User, Tag, Upload, AlertCircle,
-  Building2, MapPin, Wrench, Flame, Briefcase, CheckCircle2, ShieldCheck
+  X, Plus, Paperclip, FileText, Trash2,
+  Clock, Sparkles, Layers, User, Tag, Upload, AlertCircle,
+  Building2, Flame, CheckCircle2, ArrowUpRight,
+  Send
 } from 'lucide-react';
 import issueManagementApi from '../api/issueManagementApi';
 import fileDocumentApi from '../../file-document/api/fileDocumentApi';
 import serviceCatalogApi from '../../service-catalog/api/serviceCatalogApi';
-import parkApi from '../../business-park/api/parkApi';
 import orgApi from '../../organization/api/orgApi';
 import tenantApi from '../../tenant/api/tenantApi';
 import { usePermissionContext } from '../../role-permission-management/contexts/PermissionContext';
 import { requestSchemas, fileSchemas } from '../../../validation';
 import { FormField } from '../../../components/common/FormField';
+import { SelectDropdown } from '../../../components/common/SelectDropdown';
 import { useTranslation } from '../../../i18n';
 
+const MODAL_REQUEST_TYPES = [
+  { code: 'INCIDENT', label: 'Incident', desc: 'Fault, outage, or malfunction', accent: '#2563eb' },
+  { code: 'SERVICE_REQUEST', label: 'Service Request', desc: 'New setup, badge, or catalog request', accent: '#7c3aed' },
+  { code: 'MAINTENANCE', label: 'Maintenance', desc: 'Scheduled or physical upkeep', accent: '#0284c7' },
+  { code: 'DISRUPTION', label: 'Utility Disruption', desc: 'Power, HVAC, or water outage', accent: '#d97706' },
+  { code: 'COMPLAINT', label: 'Complaint', desc: 'Service quality escalation', accent: '#dc2626' }
+];
+
+const MODAL_PRIORITIES = [
+  { code: 'LOW', label: 'Low', sla: '48h SLA', slaHours: 48, color: '#64748b' },
+  { code: 'MEDIUM', label: 'Medium', sla: '24h SLA', slaHours: 24, color: '#0284c7' },
+  { code: 'HIGH', label: 'High', sla: '8h SLA', slaHours: 8, color: '#d97706' },
+  { code: 'CRITICAL', label: 'Critical', sla: '2h SLA', slaHours: 2, color: '#dc2626' }
+];
+
 export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, services: propServices = [] }) => {
-  const { t, isRTL } = useTranslation();
+  const { t } = useTranslation();
+  const navigate = useNavigate();
   const { user, isParkAdmin, isCompanyAdmin, isTechnician } = usePermissionContext();
 
   // ── Role Determination ────────────────────────────────────────────────────────
@@ -36,9 +54,6 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
   // ── Async Lists ───────────────────────────────────────────────────────────────
   const [categoriesList, setCategoriesList] = useState([]);
   const [servicesList, setServicesList] = useState([]);
-  const [buildingsList, setBuildingsList] = useState([]);
-  const [floorsList, setFloorsList] = useState([]);
-  const [officesList, setOfficesList] = useState([]);
   const [departmentsList, setDepartmentsList] = useState([]);
   const [tenantsList, setTenantsList] = useState([]);
   const [selectedServiceMeta, setSelectedServiceMeta] = useState(null);
@@ -54,21 +69,18 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
     TenantID: user?.TenantID || user?.tenantId || '',
     RequesterUserID: user?.UserID || user?.userId || 1,
 
-    BuildingID: '',
-    FloorID: '',
-    OfficeSpaceID: '',
-    Location: '',
-
     Title: '',
     Description: '',
     PriorityCode: 'MEDIUM',
 
-    AssignedDepartmentID: user?.DepartmentID || '',
+    AssignedDepartmentID: '',
+    manualDepartmentOverride: false,
     IsMajorIncident: 0,
     EstimatedCost: 0
   });
 
   const [attachedFiles, setAttachedFiles] = useState([]);
+  const [filePreviews, setFilePreviews] = useState([]);
   const [isDragging, setIsDragging] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -84,32 +96,22 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
         propServices && propServices.length > 0
           ? Promise.resolve({ data: { data: { services: propServices } } })
           : serviceCatalogApi.getServices().catch(() => ({ data: { data: { services: [] } } })),
-        parkApi.getBuildings({ limit: 100 }).catch(() => ({ data: { data: [] } })),
-        parkApi.getFloors({ limit: 300 }).catch(() => ({ data: { data: [] } })),
-        parkApi.getOffices({ limit: 500 }).catch(() => ({ data: { data: [] } })),
         orgApi.getDepartments({ limit: 100 }).catch(() => ({ data: { data: [] } })),
         tenantApi.getTenants({ limit: 200 }).catch(() => ({ data: { data: [] } }))
-      ]).then(([catRes, svcRes, bldRes, flrRes, ofcRes, deptRes, tntRes]) => {
+      ]).then(([catRes, svcRes, deptRes, tntRes]) => {
         const cats = catRes.data?.data?.categories || catRes.data?.data || [];
         const svcs = svcRes.data?.data?.services || svcRes.data?.data || [];
-        const blds = bldRes.data?.data?.buildings || bldRes.data?.data || [];
-        const flrs = flrRes.data?.data?.floors || flrRes.data?.data || [];
-        const ofcs = ofcRes.data?.data?.offices || ofcRes.data?.data || [];
         const depts = deptRes.data?.data?.departments || deptRes.data?.data || [];
         const tnts = tntRes.data?.data?.tenants || tntRes.data?.data || [];
 
         setCategoriesList(Array.isArray(cats) ? cats : []);
         setServicesList(Array.isArray(svcs) ? svcs : []);
-        setBuildingsList(Array.isArray(blds) ? blds : []);
-        setFloorsList(Array.isArray(flrs) ? flrs : []);
-        setOfficesList(Array.isArray(ofcs) ? ofcs : []);
         setDepartmentsList(Array.isArray(depts) ? depts : []);
         setTenantsList(Array.isArray(tnts) ? tnts : []);
       }).catch(err => {
         console.warn('Failed to load metadata in CreateIssueModal:', err);
       });
 
-      // Reset form state on open
       setForm({
         RequestTypeCode: 'INCIDENT',
         ServiceCategoryID: '',
@@ -118,14 +120,11 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
         TargetScope: (user?.TenantID || user?.tenantId) ? 'TENANT' : 'PARK_INTERNAL',
         TenantID: user?.TenantID || user?.tenantId || '',
         RequesterUserID: user?.UserID || user?.userId || 1,
-        BuildingID: '',
-        FloorID: '',
-        OfficeSpaceID: '',
-        Location: '',
         Title: '',
         Description: '',
         PriorityCode: 'MEDIUM',
-        AssignedDepartmentID: user?.DepartmentID || '',
+        AssignedDepartmentID: '',
+        manualDepartmentOverride: false,
         IsMajorIncident: 0,
         EstimatedCost: 0
       });
@@ -137,7 +136,6 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
     }
   }, [isOpen, propServices, user]);
 
-  // Escape key handler
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e) => {
@@ -147,22 +145,20 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  // ── Cascading Dropdown Calculations ───────────────────────────────────────────
-  const availableFloors = useMemo(() => {
-    if (!form.BuildingID) return floorsList;
-    return floorsList.filter(f => String(f.BuildingID) === String(form.BuildingID));
-  }, [floorsList, form.BuildingID]);
-
-  const availableOffices = useMemo(() => {
-    if (form.FloorID) {
-      return officesList.filter(o => String(o.FloorID) === String(form.FloorID));
-    }
-    if (form.BuildingID) {
-      const bFloorIds = availableFloors.map(f => String(f.FloorID));
-      return officesList.filter(o => bFloorIds.includes(String(o.FloorID)));
-    }
-    return officesList;
-  }, [officesList, form.FloorID, form.BuildingID, availableFloors]);
+  useEffect(() => {
+    const urls = attachedFiles.map(file => ({
+      name: file.name,
+      size: file.size,
+      isImage: file.type.startsWith('image/'),
+      url: file.type.startsWith('image/') ? URL.createObjectURL(file) : null
+    }));
+    setFilePreviews(urls);
+    return () => {
+      urls.forEach(item => {
+        if (item.url) URL.revokeObjectURL(item.url);
+      });
+    };
+  }, [attachedFiles]);
 
   const filteredServices = useMemo(() => {
     if (!form.ServiceCategoryID) return servicesList;
@@ -172,6 +168,84 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
   const activeCategoryObj = useMemo(() => {
     return categoriesList.find(c => String(c.ServiceCategoryID) === String(form.ServiceCategoryID));
   }, [categoriesList, form.ServiceCategoryID]);
+
+  const routedDepartment = useMemo(() => {
+    if (form.AssignedDepartmentID) {
+      const found = departmentsList.find(d => String(d.DepartmentID) === String(form.AssignedDepartmentID));
+      if (found) return found;
+    }
+    if (activeCategoryObj?.RoutedDepartmentID) {
+      const found = departmentsList.find(d => String(d.DepartmentID) === String(activeCategoryObj.RoutedDepartmentID));
+      if (found) return found;
+    }
+    if (activeCategoryObj?.RoutedDepartmentName) {
+      return { DepartmentName: activeCategoryObj.RoutedDepartmentName, DepartmentCode: 'AUTO' };
+    }
+    if (selectedServiceMeta?.RoutedDepartmentID) {
+      const found = departmentsList.find(d => String(d.DepartmentID) === String(selectedServiceMeta.RoutedDepartmentID));
+      if (found) return found;
+    }
+    return null;
+  }, [form.AssignedDepartmentID, activeCategoryObj, selectedServiceMeta, departmentsList]);
+
+  const activePriorityObj = useMemo(() => {
+    return MODAL_PRIORITIES.find(p => p.code === form.PriorityCode) || MODAL_PRIORITIES[1];
+  }, [form.PriorityCode]);
+
+  // ── Dropdown Options ──────────────────────────────────────────────────────────
+  const requestTypeOptions = useMemo(() => {
+    return MODAL_REQUEST_TYPES.map(rt => ({
+      value: rt.code,
+      label: rt.label,
+      sublabel: rt.desc,
+      dotColor: rt.accent
+    }));
+  }, []);
+
+  const categoryOptions = useMemo(() => {
+    return categoriesList.map(c => ({
+      value: String(c.ServiceCategoryID),
+      label: c.CategoryName,
+      sublabel: c.RoutedDepartmentName ? `Routed to ${c.RoutedDepartmentName}` : 'Central Dispatch Queue',
+      badge: c.CategoryCode
+    }));
+  }, [categoriesList]);
+
+  const serviceOptions = useMemo(() => {
+    return filteredServices.map(s => ({
+      value: String(s.ServiceID),
+      label: s.ServiceName,
+      badge: `${s.SLATargetHours || 24}h SLA`
+    }));
+  }, [filteredServices]);
+
+  const priorityOptions = useMemo(() => {
+    return MODAL_PRIORITIES.map(p => ({
+      value: p.code,
+      label: p.label,
+      dotColor: p.color,
+      badge: p.sla,
+      badgeColor: p.color,
+      badgeBg: `${p.color}18`,
+      badgeBorder: `${p.color}40`
+    }));
+  }, []);
+
+  const tenantOptions = useMemo(() => {
+    return tenantsList.map(tnt => ({
+      value: String(tnt.TenantID),
+      label: tnt.CompanyName,
+      badge: tnt.TenantCode || `TNT #${tnt.TenantID}`
+    }));
+  }, [tenantsList]);
+
+  const departmentOptions = useMemo(() => {
+    return departmentsList.map(d => ({
+      value: String(d.DepartmentID),
+      label: d.DepartmentName,
+      badge: d.DepartmentCode || 'DEPT'
+    }));
+  }, [departmentsList]);
 
   // ── Field Change Handlers ─────────────────────────────────────────────────────
   const handleFieldChange = (field, value) => {
@@ -184,30 +258,14 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
     }
   };
 
-  const handleBuildingChange = (bId) => {
-    setForm(prev => ({
-      ...prev,
-      BuildingID: bId,
-      FloorID: '',
-      OfficeSpaceID: ''
-    }));
-  };
-
-  const handleFloorChange = (fId) => {
-    setForm(prev => ({
-      ...prev,
-      FloorID: fId,
-      OfficeSpaceID: ''
-    }));
-  };
-
   const handleCategorySelect = (categoryId) => {
     const found = categoriesList.find(c => String(c.ServiceCategoryID) === String(categoryId));
+    const autoDeptId = found?.RoutedDepartmentID || found?.DepartmentID || '';
     setForm(prev => ({
       ...prev,
-      ServiceCategoryID: categoryId,
+      ServiceCategoryID: String(categoryId || ''),
       CategoryCode: found ? found.CategoryCode : '',
-      AssignedDepartmentID: found?.RoutedDepartmentID || prev.AssignedDepartmentID,
+      AssignedDepartmentID: prev.manualDepartmentOverride ? prev.AssignedDepartmentID : autoDeptId,
       ServiceID: ''
     }));
     setSelectedServiceMeta(null);
@@ -225,11 +283,16 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
     const found = servicesList.find(s => String(s.ServiceID) === String(serviceId));
     if (found) {
       setSelectedServiceMeta(found);
+      const catId = found.ServiceCategoryID ? String(found.ServiceCategoryID) : form.ServiceCategoryID;
+      const foundCat = categoriesList.find(c => String(c.ServiceCategoryID) === String(catId));
+      const autoDeptId = foundCat?.RoutedDepartmentID || foundCat?.DepartmentID || found?.RoutedDepartmentID || found?.DepartmentID || '';
+
       setForm(prev => ({
         ...prev,
-        ServiceID: serviceId,
-        ServiceCategoryID: found.ServiceCategoryID ? String(found.ServiceCategoryID) : prev.ServiceCategoryID,
-        CategoryCode: found.CategoryCode || prev.CategoryCode,
+        ServiceID: String(serviceId),
+        ServiceCategoryID: catId,
+        CategoryCode: found.CategoryCode || foundCat?.CategoryCode || prev.CategoryCode,
+        AssignedDepartmentID: prev.manualDepartmentOverride ? prev.AssignedDepartmentID : (autoDeptId || prev.AssignedDepartmentID),
         EstimatedCost: found.EstimatedCost ? Number(found.EstimatedCost) : prev.EstimatedCost
       }));
     } else {
@@ -291,13 +354,7 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
     e.preventDefault();
     setServerError(null);
 
-    const validation = requestSchemas.createIssueRequest(
-      {
-        ...form,
-        Location: form.Location
-      },
-      attachedFiles
-    );
+    const validation = requestSchemas.createIssueRequest({ ...form }, attachedFiles);
 
     if (!validation.isValid) {
       setFieldErrors(validation.errors);
@@ -316,9 +373,10 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
         ServiceCategoryID: form.ServiceCategoryID ? Number(form.ServiceCategoryID) : null,
         ServiceID: form.ServiceID ? Number(form.ServiceID) : null,
         TenantID: effectiveTenantId,
-        BuildingID: form.BuildingID ? Number(form.BuildingID) : null,
-        OfficeSpaceID: form.OfficeSpaceID ? Number(form.OfficeSpaceID) : null,
+        BuildingID: null,
+        OfficeSpaceID: null,
         AssignedDepartmentID: form.AssignedDepartmentID ? Number(form.AssignedDepartmentID) : undefined,
+        manualDepartmentOverride: Boolean(form.manualDepartmentOverride),
         Title: validation.sanitized.Title,
         Description: validation.sanitized.Description,
         RequestTypeCode: form.RequestTypeCode || 'INCIDENT',
@@ -327,14 +385,13 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
         RequesterUserID: Number(form.RequesterUserID || currentUserId),
         IsMajorIncident: form.IsMajorIncident ? 1 : 0,
         EstimatedCost: form.EstimatedCost ? Number(form.EstimatedCost) : 0,
-        CustomFieldsDataJson: form.Location ? { specificLocation: form.Location } : null
+        CustomFieldsDataJson: null
       };
 
       const res = await issueManagementApi.createIssue(payload);
       const createdData = res.data?.data || {};
       const newIssueId = createdData.IssueRequestID || createdData.id || createdData;
 
-      // Upload attached files if any
       if (attachedFiles.length > 0 && newIssueId) {
         for (const file of attachedFiles) {
           const formData = new FormData();
@@ -367,7 +424,6 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
 
   if (!isOpen) return null;
 
-  // Identity labels
   const fName = user?.FirstName || user?.firstName || '';
   const lName = user?.LastName || user?.lastName || '';
   const requesterFullName = (fName || lName) ? `${fName} ${lName}`.trim() : (user?.Username || user?.username || 'Current User');
@@ -377,99 +433,134 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
       style={{
         position: 'fixed', inset: 0, zIndex: 1000,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: 'var(--modal-backdrop, rgba(16, 20, 24, 0.82))',
-        backdropFilter: 'blur(12px)',
+        background: 'var(--modal-backdrop, rgba(15, 23, 42, 0.72))',
+        backdropFilter: 'blur(10px)',
         padding: 'clamp(8px, 2.5vw, 20px)'
       }}
       onClick={onClose}
     >
       <div
-        className="modal-card enterprise-card accent-strip-brand"
+        className="modal-card"
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-issue-title"
         style={{
-          width: '100%', maxWidth: '820px', maxHeight: '92vh',
+          width: '100%', maxWidth: '860px', maxHeight: '92vh',
           display: 'flex', flexDirection: 'column', overflow: 'hidden',
-          borderRadius: 'var(--border-radius-lg, 18px)', padding: '0',
-          background: 'var(--color-surface, var(--bg-secondary))',
-          boxShadow: 'var(--shadow-xl, 0 25px 50px -12px rgba(0, 0, 0, 0.5))'
+          borderRadius: '20px', padding: '0',
+          background: 'var(--color-surface)',
+          border: '1px solid var(--color-border)',
+          boxShadow: 'var(--shadow-lg)'
         }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* ── Modal Header (Pinned) ────────────────────────────────────────── */}
         <div style={{
           padding: '18px 24px',
-          borderBottom: '1px solid var(--glass-border)',
+          borderBottom: '1px solid var(--color-border-subtle)',
           display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          background: 'var(--bg-tertiary)', flexShrink: 0
+          gap: '12px', flexWrap: 'wrap',
+          background: 'var(--color-surface)', flexShrink: 0
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{
-              width: '40px', height: '40px', borderRadius: '12px',
+              width: '38px', height: '38px', borderRadius: '11px',
               background: 'var(--accent-gradient)', display: 'flex',
               alignItems: 'center', justifyContent: 'center', color: '#ffffff',
-              boxShadow: 'var(--glow-accent)', flexShrink: 0
+              flexShrink: 0
             }}>
-              <Plus size={22} />
+              <Plus size={20} />
             </div>
-            <div>
-              <div style={{ fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.6px', color: 'var(--accent-primary)' }}>
-                {t('issues.modalSubHeader', 'Enterprise ITMS Service Desk')}
-              </div>
-              <h2 id="create-issue-title" style={{ fontWeight: 800, fontSize: '1.25rem', letterSpacing: '-0.3px', margin: '2px 0 0', color: 'var(--text-primary)' }}>
-                {t('issues.submitServiceRequest', 'Submit New Service Request')}
-              </h2>
-            </div>
+            <h2 id="create-issue-title" style={{ fontFamily: "'Outfit', 'Inter', 'Noto Sans Ethiopic', sans-serif", fontWeight: 700, fontSize: '1.3rem', letterSpacing: '-0.02em', margin: 0, color: 'var(--color-text)' }}>
+              {t('issues.submitServiceRequest', 'Submit New Service Request')}
+            </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn-icon touch-target-sm"
-            style={{ borderRadius: '8px', background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
-            aria-label={t('common.close', 'Close')}
-          >
-            <X size={20} />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                navigate('/issues/create');
+              }}
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: '6px',
+                padding: '7px 13px', borderRadius: '9px',
+                background: 'var(--color-elevated)', border: '1px solid var(--color-border)',
+                color: 'var(--color-primary)', fontSize: '0.82rem', fontWeight: 600,
+                cursor: 'pointer'
+              }}
+            >
+              <span>{t('issues.openFullComposer', 'Full Page View')}</span>
+              <ArrowUpRight size={15} />
+            </button>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn-icon touch-target-sm"
+              style={{
+                borderRadius: '10px', background: 'var(--color-elevated)',
+                border: '1px solid var(--color-border)', color: 'var(--color-text-muted)',
+                cursor: 'pointer', width: '34px', height: '34px',
+                display: 'flex', alignItems: 'center', justifyContent: 'center'
+              }}
+              aria-label={t('common.close', 'Close')}
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
-        {/* ── Requester Banner (Compact) ──────────────────────────────────── */}
+        {/* ── Requester Bar ────────────────────────────────────────────────── */}
         <div style={{
-          padding: '10px 24px', background: 'rgba(255, 255, 255, 0.02)',
-          borderBottom: '1px solid var(--glass-border)',
+          padding: '10px 24px',
+          background: 'var(--color-elevated)',
+          borderBottom: '1px solid var(--color-border-subtle)',
           display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          fontSize: '0.78rem', color: 'var(--text-muted)'
+          flexWrap: 'wrap', gap: '8px',
+          fontSize: '0.84rem', color: 'var(--color-text-secondary)'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <User size={14} color="var(--accent-primary)" />
-            <span>Requester: <strong style={{ color: 'var(--text-primary)' }}>{requesterFullName}</strong></span>
-            <span style={{ color: 'var(--glass-border)' }}>|</span>
-            <span>Role: <strong style={{ color: 'var(--accent-secondary)' }}>
-              {isSuperAdmin ? 'Administrator' : isDeptManager ? 'Manager' : isTech ? 'Technician' : isTenantRep ? 'Tenant Representative' : 'Employee'}
-            </strong></span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <User size={15} color="var(--color-primary)" />
+            <span>Requester: <strong style={{ color: 'var(--color-text)' }}>{requesterFullName}</strong></span>
+            <span>•</span>
+            <span style={{
+              padding: '2px 10px', borderRadius: '999px',
+              background: 'var(--color-primary-subtle)', color: 'var(--color-primary)',
+              fontWeight: 600, fontSize: '0.78rem'
+            }}>
+              {isSuperAdmin ? 'Administrator' : isDeptManager ? 'Manager' : isTech ? 'Technician' : isTenantRep ? 'Tenant Representative' : 'Park Employee'}
+            </span>
           </div>
 
           {isTenantRep && (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#10b981', fontWeight: 700 }}>
-              <Building2 size={13} /> {user?.TenantName || user?.tenantName || 'Tenant Organization'}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: 'var(--color-success)', fontWeight: 600 }}>
+              <Building2 size={14} /> {user?.TenantName || user?.tenantName || 'Tenant Organization'}
             </span>
           )}
         </div>
 
         {/* ── Modal Body (Scrollable Form) ─────────────────────────────────── */}
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
-          <div style={{ flex: 1, overflowY: 'auto', padding: '24px', display: 'flex', flexDirection: 'column', gap: '22px' }}>
-            
-            {/* Status Feedback */}
+          <div style={{ flex: 1, overflowY: 'auto', padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
+
             {successMsg && (
-              <div style={{ padding: '14px 18px', borderRadius: '10px', background: 'rgba(74, 222, 128, 0.15)', border: '1px solid rgba(74, 222, 128, 0.3)', color: '#4ade80', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.88rem', fontWeight: 600 }}>
+              <div style={{
+                padding: '13px 16px', borderRadius: '12px',
+                background: 'var(--color-success-bg)', border: '1px solid var(--color-success-border)',
+                color: 'var(--color-success)', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.88rem', fontWeight: 700
+              }}>
                 <CheckCircle2 size={18} />
                 <span>{successMsg}</span>
               </div>
             )}
             {serverError && (
-              <div style={{ padding: '14px 18px', borderRadius: '10px', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.3)', color: '#f87171', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.88rem', fontWeight: 600 }}>
+              <div style={{
+                padding: '13px 16px', borderRadius: '12px',
+                background: 'var(--color-error-bg)', border: '1px solid var(--color-error-border)',
+                color: 'var(--color-error)', display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.88rem', fontWeight: 700
+              }}>
                 <AlertCircle size={18} />
                 <span>{serverError}</span>
               </div>
@@ -477,24 +568,19 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
 
             {/* Scope Switcher (Admins & Managers) */}
             {(isSuperAdmin || isDeptManager) && (
-              <div style={{ padding: '14px', borderRadius: '12px', background: 'var(--bg-tertiary)', border: '1px solid var(--glass-border)' }}>
+              <div style={{ padding: '14px', borderRadius: '14px', background: 'var(--color-elevated)', border: '1px solid var(--color-border)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
-                  <span style={{ fontSize: '0.78rem', fontWeight: 800, textTransform: 'uppercase', color: 'var(--accent-primary)', letterSpacing: '0.5px' }}>
+                  <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--color-text)' }}>
                     Entity Scope & Client Affiliation
                   </span>
                   <div style={{ display: 'flex', gap: '8px' }}>
                     <button
                       type="button"
                       onClick={() => handleFieldChange('TargetScope', 'TENANT')}
-                      style={{
-                        padding: '4px 10px', borderRadius: '6px', cursor: 'pointer',
-                        border: form.TargetScope === 'TENANT' ? '1.5px solid var(--accent-primary)' : '1px solid var(--glass-border)',
-                        background: form.TargetScope === 'TENANT' ? 'rgba(99, 102, 241, 0.15)' : 'transparent',
-                        color: form.TargetScope === 'TENANT' ? 'var(--text-primary)' : 'var(--text-muted)',
-                        fontSize: '0.75rem', fontWeight: 700
-                      }}
+                      className={`req-select-tile ${form.TargetScope === 'TENANT' ? 'is-selected' : ''}`}
+                      style={{ padding: '6px 12px', flexDirection: 'row', alignItems: 'center', fontSize: '0.8rem', fontWeight: 600 }}
                     >
-                      🏢 Tenant Company
+                      Tenant Company
                     </button>
                     <button
                       type="button"
@@ -502,83 +588,112 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
                         handleFieldChange('TargetScope', 'PARK_INTERNAL');
                         handleFieldChange('TenantID', '');
                       }}
-                      style={{
-                        padding: '4px 10px', borderRadius: '6px', cursor: 'pointer',
-                        border: form.TargetScope === 'PARK_INTERNAL' ? '1.5px solid var(--accent-primary)' : '1px solid var(--glass-border)',
-                        background: form.TargetScope === 'PARK_INTERNAL' ? 'rgba(99, 102, 241, 0.15)' : 'transparent',
-                        color: form.TargetScope === 'PARK_INTERNAL' ? 'var(--text-primary)' : 'var(--text-muted)',
-                        fontSize: '0.75rem', fontWeight: 700
-                      }}
+                      className={`req-select-tile ${form.TargetScope === 'PARK_INTERNAL' ? 'is-selected' : ''}`}
+                      style={{ padding: '6px 12px', flexDirection: 'row', alignItems: 'center', fontSize: '0.8rem', fontWeight: 600 }}
                     >
-                      🏞️ Park Operations
+                      Park Operations
                     </button>
                   </div>
                 </div>
 
                 {form.TargetScope === 'TENANT' && (
-                  <select
+                  <SelectDropdown
                     id="ModalTenantID"
                     value={form.TenantID}
-                    onChange={(e) => handleFieldChange('TenantID', e.target.value)}
-                    className="enterprise-input"
-                  >
-                    <option value="">-- Select Client Tenant Company --</option>
-                    {tenantsList.map(tnt => (
-                      <option key={tnt.TenantID} value={tnt.TenantID}>
-                        🏢 {tnt.CompanyName} ({tnt.TenantCode || `TNT #${tnt.TenantID}`})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => handleFieldChange('TenantID', val)}
+                    options={tenantOptions}
+                    placeholder="Select client tenant company"
+                    clearable
+                  />
                 )}
               </div>
             )}
 
-            {/* Request Classification (Pill Badges) */}
-            <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '8px', color: 'var(--text-primary)' }}>
-                {t('issues.requestType', 'Request Classification')} <span style={{ color: '#ef4444' }}>*</span>
-              </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px' }}>
-                {[
-                  { code: 'INCIDENT', label: 'Incident', icon: Sparkles },
-                  { code: 'SERVICE_REQUEST', label: 'Service Request', icon: FileText },
-                  { code: 'MAINTENANCE', label: 'Maintenance', icon: Wrench },
-                  { code: 'DISRUPTION', label: 'Outage', icon: Flame },
-                  { code: 'COMPLAINT', label: 'Complaint', icon: AlertCircle }
-                ].map(item => {
-                  const isSel = form.RequestTypeCode === item.code;
-                  const IconComp = item.icon;
-                  return (
-                    <button
-                      key={item.code}
-                      type="button"
-                      onClick={() => handleFieldChange('RequestTypeCode', item.code)}
-                      style={{
-                        padding: '9px 12px', borderRadius: '8px', cursor: 'pointer',
-                        border: isSel ? '2px solid var(--accent-primary)' : '1px solid var(--glass-border)',
-                        background: isSel ? 'rgba(99, 102, 241, 0.15)' : 'var(--bg-tertiary)',
-                        color: isSel ? 'var(--text-primary)' : 'var(--text-muted)',
-                        fontSize: '0.8rem', fontWeight: 700,
-                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                        transition: 'all 0.15s ease'
-                      }}
-                    >
-                      <IconComp size={14} color={isSel ? 'var(--accent-primary)' : 'var(--text-muted)'} />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+            {/* Qualified Dropdowns: Request Type & Service Category */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <FormField
+                label={t('issues.requestType', 'Request Type')}
+                id="ModalRequestTypeCode"
+                required
+                icon={Tag}
+                error={fieldErrors.RequestTypeCode}
+              >
+                <SelectDropdown
+                  id="ModalRequestTypeCode"
+                  value={form.RequestTypeCode}
+                  onChange={(val) => handleFieldChange('RequestTypeCode', val)}
+                  options={requestTypeOptions}
+                  placeholder="Select request type"
+                  searchable={false}
+                  error={Boolean(fieldErrors.RequestTypeCode)}
+                />
+              </FormField>
+
+              <FormField
+                label={t('issues.category', 'Service Category')}
+                id="ModalServiceCategoryID"
+                required
+                icon={Layers}
+                error={fieldErrors.ServiceCategoryID}
+              >
+                <SelectDropdown
+                  id="ModalServiceCategoryID"
+                  value={form.ServiceCategoryID}
+                  onChange={handleCategorySelect}
+                  options={categoryOptions}
+                  placeholder={t('issues.chooseCategory', 'Select service category')}
+                  searchPlaceholder={t('issues.searchCategoryPlaceholder', 'Search categories...')}
+                  error={Boolean(fieldErrors.ServiceCategoryID)}
+                />
+              </FormField>
             </div>
 
-            {/* Title */}
+            {/* Qualified Dropdowns: Priority & Optional Catalog Service */}
+            <div className={filteredServices.length > 0 ? 'grid grid-cols-1 md:grid-cols-2 gap-4' : 'grid grid-cols-1 gap-4'}>
+              <FormField
+                label={t('issues.priority', 'Priority')}
+                id="ModalPriorityCode"
+                required
+                icon={Clock}
+                error={fieldErrors.PriorityCode}
+              >
+                <SelectDropdown
+                  id="ModalPriorityCode"
+                  value={form.PriorityCode}
+                  onChange={(val) => handleFieldChange('PriorityCode', val)}
+                  options={priorityOptions}
+                  placeholder="Select priority"
+                  searchable={false}
+                  error={Boolean(fieldErrors.PriorityCode)}
+                />
+              </FormField>
+
+              {filteredServices.length > 0 && (
+                <FormField
+                  label={`${t('issues.serviceItem', 'Catalog Service')} (${t('businessPark.optional', 'Optional')})`}
+                  id="ModalServiceID"
+                  icon={FileText}
+                >
+                  <SelectDropdown
+                    id="ModalServiceID"
+                    value={form.ServiceID}
+                    onChange={handleServiceSelect}
+                    options={serviceOptions}
+                    placeholder={t('issues.chooseServiceOptional', 'General Issue (No Specific Service)')}
+                    clearable
+                    clearLabel={t('issues.chooseServiceOptional', 'General Issue (No Specific Service)')}
+                  />
+                </FormField>
+              )}
+            </div>
+
+            {/* Subject & Description */}
             <FormField
-              label={t('issues.requestTitle', 'Issue Title / Subject')}
+              label={t('issues.requestTitle', 'Subject')}
               id="ModalTitle"
               required
               icon={Sparkles}
               error={fieldErrors.Title}
-              helpText={`${form.Title.length}/255 characters.`}
             >
               <input
                 id="ModalTitle"
@@ -586,210 +701,61 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
                 maxLength={255}
                 value={form.Title}
                 onChange={(e) => handleFieldChange('Title', e.target.value)}
-                placeholder={t('issues.titlePlaceholder', 'e.g. Core fiber link down in Block B data center')}
+                placeholder={t('issues.titlePlaceholder', 'e.g. Executive Boardroom AC not cooling / Network outlet down')}
                 className={`enterprise-input ${fieldErrors.Title ? 'input-error' : ''}`}
               />
             </FormField>
 
-            {/* Description */}
             <FormField
-              label={t('issues.descriptionDetails', 'Detailed Problem Description')}
+              label={t('issues.descriptionDetails', 'Description')}
               id="ModalDescription"
               required
               icon={FileText}
               error={fieldErrors.Description}
-              helpText={`${form.Description.length}/2000 characters (min 10).`}
             >
               <textarea
                 id="ModalDescription"
-                rows={3}
+                rows={4}
                 maxLength={2000}
                 value={form.Description}
                 onChange={(e) => handleFieldChange('Description', e.target.value)}
-                placeholder={t('issues.descPlaceholder', 'Describe the exact symptoms, impacted offices, and observed behavior...')}
+                placeholder={t('issues.descPlaceholder', 'Provide clear details about the issue, specific room or equipment location, error messages, or affected items...')}
                 className={`enterprise-input ${fieldErrors.Description ? 'input-error' : ''}`}
                 style={{ resize: 'vertical' }}
               />
             </FormField>
 
-            {/* Location (Building, Floor, Office) */}
-            <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '8px', color: 'var(--text-primary)' }}>
-                {t('issues.locationSectionTitle', 'Campus Physical Location')}
-              </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
-                <select
-                  value={form.BuildingID}
-                  onChange={(e) => handleBuildingChange(e.target.value)}
-                  className="enterprise-input"
-                >
-                  <option value="">-- Campus Building --</option>
-                  {buildingsList.map(b => (
-                    <option key={b.BuildingID} value={b.BuildingID}>🏛️ {b.BuildingName}</option>
-                  ))}
-                </select>
-
-                <select
-                  value={form.FloorID}
-                  onChange={(e) => handleFloorChange(e.target.value)}
-                  disabled={!form.BuildingID && availableFloors.length === 0}
-                  className="enterprise-input"
-                >
-                  <option value="">-- Floor Level --</option>
-                  {availableFloors.map(f => (
-                    <option key={f.FloorID} value={f.FloorID}>📶 {f.FloorName}</option>
-                  ))}
-                </select>
-
-                <select
-                  value={form.OfficeSpaceID}
-                  onChange={(e) => handleFieldChange('OfficeSpaceID', e.target.value)}
-                  className="enterprise-input"
-                >
-                  <option value="">-- Office / Suite --</option>
-                  {availableOffices.map(o => (
-                    <option key={o.OfficeSpaceID} value={o.OfficeSpaceID}>🚪 {o.OfficeName} ({o.OfficeNumber})</option>
-                  ))}
-                </select>
-              </div>
-
-              <input
-                type="text"
-                value={form.Location}
-                onChange={(e) => handleFieldChange('Location', e.target.value)}
-                placeholder="Specific Room, Desk, Corridor, or Landmark (e.g. Room 204, rack #2)"
-                className="enterprise-input"
-                style={{ marginTop: '8px' }}
-              />
-            </div>
-
-            {/* Service Category & Item */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
-              <div>
-                <FormField
-                  label={t('issues.category', 'Service Category')}
-                  id="ModalServiceCategoryID"
-                  required
-                  icon={Layers}
-                  error={fieldErrors.ServiceCategoryID}
-                >
-                  <select
-                    id="ModalServiceCategoryID"
-                    value={form.ServiceCategoryID}
-                    onChange={(e) => handleCategorySelect(e.target.value)}
-                    className={`enterprise-input ${fieldErrors.ServiceCategoryID ? 'input-error' : ''}`}
-                  >
-                    <option value="">-- Select Category --</option>
-                    {categoriesList.map(c => (
-                      <option key={c.ServiceCategoryID} value={c.ServiceCategoryID}>
-                        📂 {c.CategoryName} ({c.CategoryCode}){c.RoutedDepartmentName ? ` → ${c.RoutedDepartmentName}` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </FormField>
-
-                {activeCategoryObj?.RoutedDepartmentName && (
-                  <div style={{ marginTop: '6px', fontSize: '0.75rem', color: '#60a5fa', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                    <Building2 size={13} />
-                    <span>Auto-Routed to: <strong>{activeCategoryObj.RoutedDepartmentName}</strong></span>
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <FormField
-                  label={t('issues.serviceItemOptional', 'Catalog Service Offering (Optional)')}
-                  id="ModalServiceID"
-                  icon={FileText}
-                >
-                  <select
-                    id="ModalServiceID"
-                    value={form.ServiceID}
-                    onChange={(e) => handleServiceSelect(e.target.value)}
-                    className="enterprise-input"
-                  >
-                    <option value="">-- Free-form / None --</option>
-                    {filteredServices.map(s => (
-                      <option key={s.ServiceID} value={s.ServiceID}>
-                        ⚙️ {s.ServiceName}
-                      </option>
-                    ))}
-                  </select>
-                </FormField>
-
-                {selectedServiceMeta && (
-                  <div style={{ marginTop: '6px', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                    ⏱️ SLA: {selectedServiceMeta.SLATargetHours || 24}h · Cost: {selectedServiceMeta.EstimatedCost ? `${selectedServiceMeta.EstimatedCost} ${selectedServiceMeta.CurrencyCode || 'ETB'}` : 'Standard'}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Urgency & Priority */}
-            <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '8px', color: 'var(--text-primary)' }}>
-                {t('issues.urgencyPriority', 'SLA Urgency & Priority')} <span style={{ color: '#ef4444' }}>*</span>
-              </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px' }}>
-                {[
-                  { code: 'LOW', label: 'Low', sla: '48h SLA', color: '#94a3b8' },
-                  { code: 'MEDIUM', label: 'Medium', sla: '24h SLA', color: '#38bdf8' },
-                  { code: 'HIGH', label: 'High', sla: '8h SLA', color: '#facc15' },
-                  { code: 'CRITICAL', label: 'Critical', sla: '2h SLA', color: '#f87171' }
-                ].map(p => {
-                  const isSel = form.PriorityCode === p.code;
-                  return (
-                    <button
-                      key={p.code}
-                      type="button"
-                      onClick={() => handleFieldChange('PriorityCode', p.code)}
-                      style={{
-                        padding: '10px 12px', borderRadius: '8px', cursor: 'pointer',
-                        border: isSel ? `2px solid ${p.color}` : '1px solid var(--glass-border)',
-                        background: isSel ? `${p.color}18` : 'var(--bg-tertiary)',
-                        color: isSel ? p.color : 'var(--text-secondary)',
-                        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px',
-                        transition: 'all 0.15s ease'
-                      }}
-                    >
-                      <span style={{ fontSize: '0.86rem', fontWeight: 800 }}>{p.label}</span>
-                      <span style={{ fontSize: '0.68rem', color: isSel ? p.color : 'var(--text-muted)' }}>{p.sla}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
             {/* Admin Override: Department & Major Incident */}
             {(isSuperAdmin || isDeptManager) && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', paddingTop: '8px', borderTop: '1px dashed var(--glass-border)' }}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4" style={{ paddingTop: '12px', borderTop: '1px dashed var(--color-border)' }}>
                 <FormField
                   label={t('issues.assignedDeptOverride', 'Manual Department Override')}
                   id="ModalAssignedDepartmentID"
                   icon={Building2}
                 >
-                  <select
+                  <SelectDropdown
                     id="ModalAssignedDepartmentID"
                     value={form.AssignedDepartmentID}
-                    onChange={(e) => handleFieldChange('AssignedDepartmentID', e.target.value)}
-                    className="enterprise-input"
-                  >
-                    <option value="">-- Default Auto-Routing --</option>
-                    {departmentsList.map(d => (
-                      <option key={d.DepartmentID} value={d.DepartmentID}>🏢 {d.DepartmentName}</option>
-                    ))}
-                  </select>
+                    onChange={(val) => {
+                      handleFieldChange('AssignedDepartmentID', val);
+                      handleFieldChange('manualDepartmentOverride', Boolean(val));
+                    }}
+                    options={departmentOptions}
+                    placeholder="Default auto-routing"
+                    clearable
+                    clearLabel="Default auto-routing"
+                  />
                 </FormField>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '22px' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.84rem', fontWeight: 700, color: form.IsMajorIncident ? '#ef4444' : 'var(--text-secondary)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingTop: '24px' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.875rem', fontWeight: 700, color: form.IsMajorIncident ? 'var(--color-error)' : 'var(--color-text-secondary)' }}>
                     <input
                       type="checkbox"
                       checked={form.IsMajorIncident === 1}
                       onChange={(e) => handleFieldChange('IsMajorIncident', e.target.checked ? 1 : 0)}
-                      style={{ accentColor: '#ef4444', width: '16px', height: '16px', cursor: 'pointer' }}
+                      style={{ accentColor: 'var(--color-error)', width: '16px', height: '16px', cursor: 'pointer' }}
                     />
-                    <Flame size={15} color="#ef4444" />
+                    <Flame size={15} color="var(--color-error)" />
                     <span>{t('issues.flagMajorIncident', 'Flag as Major Incident')}</span>
                   </label>
                 </div>
@@ -797,9 +763,10 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
             )}
 
             {/* Supporting Attachments */}
-            <div style={{ borderTop: '1px dashed var(--glass-border)', paddingTop: '14px' }}>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 800, marginBottom: '8px', color: 'var(--text-primary)' }}>
-                {t('issues.attachmentsTitle', 'Attach Supporting Files & Diagnostics')}
+            <div style={{ borderTop: '1px dashed var(--color-border)', paddingTop: '14px' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '0.875rem', fontWeight: 600, marginBottom: '8px', color: 'var(--color-text)' }}>
+                <Paperclip size={15} color="var(--color-primary)" />
+                <span>{t('issues.attachments', 'Attachments')}</span>
               </label>
 
               <input
@@ -819,43 +786,39 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && fileInputRef.current?.click()}
-                style={{
-                  padding: '18px', borderRadius: '10px', border: '1.5px dashed var(--glass-border)',
-                  background: 'var(--bg-tertiary)', textAlign: 'center', cursor: 'pointer'
-                }}
+                style={{ padding: '18px' }}
               >
-                <Upload size={18} color="var(--accent-primary)" style={{ margin: '0 auto 6px' }} />
-                <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                <Upload size={20} color="var(--color-primary)" className="dropzone-icon" style={{ marginBottom: '6px' }} />
+                <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--color-text)' }}>
                   {t('issues.dragDropBrowse', 'Browse files or drag & drop here')}
                 </div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                <div style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', marginTop: '3px' }}>
                   Images, PDFs, logs (up to 5 files, 10MB each)
                 </div>
               </div>
 
-              {attachedFiles.length > 0 && (
+              {filePreviews.length > 0 && (
                 <div style={{ marginTop: '10px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '8px' }}>
-                  {attachedFiles.map((file, idx) => (
-                    <div
-                      key={idx}
-                      style={{
-                        padding: '8px 12px', borderRadius: '8px', background: 'var(--bg-tertiary)',
-                        border: '1px solid var(--glass-border)', display: 'flex', alignItems: 'center',
-                        justifyContent: 'space-between', fontSize: '0.8rem', gap: '8px'
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-                        <FileText size={14} color="var(--accent-primary)" style={{ flexShrink: 0 }} />
-                        <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-primary)' }}>
-                          {file.name}
-                        </span>
-                      </div>
+                  {filePreviews.map((item, idx) => (
+                    <div key={`${item.name}-${idx}`} className="req-attachment-card" style={{ padding: '8px 10px' }}>
+                      {item.isImage && item.url ? (
+                        <img
+                          src={item.url}
+                          alt={item.name}
+                          style={{ width: '32px', height: '32px', borderRadius: '6px', objectFit: 'cover', flexShrink: 0 }}
+                        />
+                      ) : (
+                        <FileText size={16} color="var(--color-primary)" style={{ flexShrink: 0 }} />
+                      )}
+                      <span style={{ fontWeight: 600, fontSize: '0.82rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--color-text)', flex: 1 }}>
+                        {item.name}
+                      </span>
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); handleRemoveFile(idx); }}
-                        style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '2px' }}
+                        style={{ background: 'none', border: 'none', color: 'var(--color-error)', cursor: 'pointer', padding: '2px' }}
                       >
-                        <Trash2 size={13} />
+                        <Trash2 size={14} />
                       </button>
                     </div>
                   ))}
@@ -866,29 +829,42 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, onIssueCreated, s
 
           {/* ── Modal Footer (Pinned) ────────────────────────────────────────── */}
           <div style={{
-            padding: '16px 24px',
-            borderTop: '1px solid var(--glass-border)',
-            background: 'var(--bg-tertiary)',
-            display: 'flex', justifyContent: 'flex-end', gap: '12px',
+            padding: '14px 24px',
+            borderTop: '1px solid var(--color-border-subtle)',
+            background: 'var(--color-elevated)',
+            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+            flexWrap: 'wrap', gap: '12px',
             flexShrink: 0
           }}>
-            <button
-              type="button"
-              onClick={onClose}
-              className="btn btn-secondary touch-target-sm"
-              disabled={submitting}
-            >
-              {t('common.cancel', 'Cancel')}
-            </button>
-            <button
-              type="submit"
-              className="btn btn-primary touch-target-sm"
-              disabled={submitting}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontWeight: 800 }}
-            >
-              <Plus size={16} />
-              {submitting ? t('issues.submitting', 'Submitting...') : t('issues.submitBtn', 'Submit Request')}
-            </button>
+            <div style={{ fontSize: '0.84rem', color: 'var(--color-text-secondary)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontWeight: 700, color: routedDepartment ? 'var(--color-primary)' : 'var(--color-text-secondary)' }}>
+                {routedDepartment ? `→ ${routedDepartment.DepartmentName}` : 'Central Dispatch'}
+              </span>
+              <span>•</span>
+              <span style={{ fontWeight: 700, color: activePriorityObj.color }}>
+                {selectedServiceMeta?.SLATargetHours || activePriorityObj.slaHours}h SLA
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', gap: '10px', marginLeft: 'auto' }}>
+              <button
+                type="button"
+                onClick={onClose}
+                className="btn btn-secondary touch-target-sm"
+                disabled={submitting}
+              >
+                {t('common.cancel', 'Cancel')}
+              </button>
+              <button
+                type="submit"
+                className="btn btn-primary touch-target-sm"
+                disabled={submitting}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontWeight: 700 }}
+              >
+                <Send size={15} />
+                {submitting ? t('issues.submitting', 'Submitting...') : t('issues.submitBtn', 'Submit Request')}
+              </button>
+            </div>
           </div>
         </form>
       </div>

@@ -315,7 +315,7 @@ export const parkSchemas = {
     const znMsg = BUSINESS_PARK_MESSAGES.zone;
     const zoneName = inputSanitizer.normalizeText(formData.FacilityZoneName || formData.ZoneName || formData.zoneName);
     const zoneCode = inputSanitizer.normalizeText(formData.FacilityZoneCode || formData.ZoneCode || formData.zoneCode);
-    const parkId = formData.BusinessParkID || formData.ParkID ? Number(formData.BusinessParkID || formData.ParkID) : '';
+    const parkId = formData.BusinessParkID || formData.ParkID ? Number(formData.BusinessParkID || formData.ParkID) : 1;
     const cap = formData.CapacityLimit !== undefined && formData.CapacityLimit !== null && String(formData.CapacityLimit).trim() !== ''
       ? Number(formData.CapacityLimit)
       : null;
@@ -344,7 +344,7 @@ export const parkSchemas = {
       errors.ZoneCode = znMsg.codeFormat;
     }
 
-    if (cap !== null && (isNaN(cap) || !Number.isInteger(cap) || cap < 1)) {
+    if (cap !== null && (isNaN(cap) || !Number.isInteger(cap) || cap < 0)) {
       errors.CapacityLimit = znMsg.capacityLimitPositive;
     }
 
@@ -431,5 +431,12 @@ export const parkSchemas = {
         IsActive: formData.IsActive !== undefined ? Number(formData.IsActive) : 1
       }
     };
-  }
+  },
+
+  /**
+   * Aliases for seamless component compatibility
+   */
+  zoneForm: (formData) => parkSchemas.facilityZoneForm(formData),
+  locationForm: (formData) => parkSchemas.campusLocationForm(formData),
+  officeForm: (formData) => parkSchemas.officeSpaceForm(formData)
 };

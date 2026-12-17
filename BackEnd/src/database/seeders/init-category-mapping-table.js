@@ -66,27 +66,27 @@ export async function initServiceCategoryMappingTable() {
     `);
 
     for (const cat of categories) {
+      // Find optimal matching department by code/name
+      let matchedDept = departments.find(d => 
+        (cat.CategoryCode.toUpperCase().includes('IT') && (d.DepartmentCode.toUpperCase().includes('IT') || d.DepartmentName.toUpperCase().includes('IT'))) ||
+        (cat.CategoryCode.toUpperCase().includes('FAC') && (d.DepartmentCode.toUpperCase().includes('FAC') || d.DepartmentName.toLowerCase().includes('facilities') || d.DepartmentCode.toUpperCase().includes('MAINT'))) ||
+        (cat.CategoryCode.toUpperCase().includes('SEC') && d.DepartmentCode.toUpperCase().includes('SEC')) ||
+        (cat.CategoryCode.toUpperCase().includes('HR') && d.DepartmentCode.toUpperCase().includes('HR')) ||
+        (cat.CategoryCode.toUpperCase().includes('ELECT') && (d.DepartmentCode.toUpperCase().includes('FAC') || d.DepartmentName.toLowerCase().includes('facilities') || d.DepartmentCode.toUpperCase().includes('ELECT'))) ||
+        (cat.CategoryCode.toUpperCase().includes('WATER') && (d.DepartmentCode.toUpperCase().includes('WATER') || d.DepartmentName.toLowerCase().includes('water')))
+      );
+
+      if (!matchedDept) {
+        matchedDept = departments[0];
+      }
+
       // Check if mapping exists
       const existing = await db.query(
-        `SELECT MappingID FROM ServiceCategoryDepartmentMapping WHERE ServiceCategoryID = ? AND IsDeleted = 0`,
+        `SELECT MappingID, DepartmentID FROM ServiceCategoryDepartmentMapping WHERE ServiceCategoryID = ? AND IsDeleted = 0`,
         [cat.ServiceCategoryID]
       );
 
       if (existing.length === 0) {
-        // Find matching department by code/name or default to first department
-        let matchedDept = departments.find(d => 
-          (cat.CategoryCode.includes('IT') && d.DepartmentCode.includes('IT')) ||
-          (cat.CategoryCode.includes('FAC') && (d.DepartmentCode.includes('FAC') || d.DepartmentCode.includes('MAINT'))) ||
-          (cat.CategoryCode.includes('SEC') && d.DepartmentCode.includes('SEC')) ||
-          (cat.CategoryCode.includes('HR') && d.DepartmentCode.includes('HR')) ||
-          (cat.CategoryCode.includes('ELECT') && (d.DepartmentCode.includes('FAC') || d.DepartmentName.toLowerCase().includes('facilities') || d.DepartmentCode.includes('ELECT'))) ||
-          (cat.CategoryCode.includes('WATER') && (d.DepartmentCode.includes('WATER') || d.DepartmentName.toLowerCase().includes('water')))
-        );
-
-        if (!matchedDept) {
-          matchedDept = departments[0];
-        }
-
         if (matchedDept) {
           await db.query(
             `INSERT INTO ServiceCategoryDepartmentMapping (ServiceCategoryID, DepartmentID, IsActive, CreatedBy) VALUES (?, ?, 1, 1)`,
@@ -94,6 +94,13 @@ export async function initServiceCategoryMappingTable() {
           );
           console.log(`Auto-seeded mapping: ${cat.CategoryName} -> ${matchedDept.DepartmentName}`);
         }
+      } else if (matchedDept && cat.CategoryCode.toUpperCase().includes('IT') && existing[0].DepartmentID !== matchedDept.DepartmentID) {
+        // Correct legacy fallback misallocation if IT was assigned to Facilities
+        await db.query(
+          `UPDATE ServiceCategoryDepartmentMapping SET DepartmentID = ?, ModifiedBy = 1, ModifiedDate = NOW() WHERE MappingID = ?`,
+          [matchedDept.DepartmentID, existing[0].MappingID]
+        );
+        console.log(`Corrected IT category mapping: ${cat.CategoryName} -> ${matchedDept.DepartmentName}`);
       }
     }
   } catch (seedErr) {

@@ -1,34 +1,53 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Bookmark, Play, Trash2, Globe, Building2, User, Plus, Clock } from 'lucide-react';
+import { useTranslation } from '../../../../i18n';
 import reportingApi from '../../api/reportingApi';
 import { ActionButton, ActionGroup } from '../../../../components/common/ActionButton';
+import ConfirmDialogModal from '../../../../components/common/ConfirmDialogModal';
 
 export default function SavedReportsTab({
   savedReports = [],
   loading,
   onRunReport,
   onOpenCreateModal,
-  onRefresh
+  onRefresh,
+  showToast = null
 }) {
-  const handleDelete = async (id, name) => {
-    if (!window.confirm(`Are you sure you want to delete saved report '${name}'?`)) return;
+  const { t } = useTranslation();
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      await reportingApi.deleteSavedReport(id);
+      setIsDeleting(true);
+      await reportingApi.deleteSavedReport(deleteTarget.id);
+      if (showToast) {
+        showToast(t('reporting.saved.deleteSuccess', `Saved report '${deleteTarget.name}' deleted successfully.`), 'success');
+      }
+      setDeleteTarget(null);
       if (onRefresh) onRefresh();
     } catch (err) {
       console.error('Failed to delete report:', err);
-      alert('Failed to delete saved report');
+      const errMsg = t('reporting.saved.deleteFailed', 'Failed to delete saved report.');
+      if (showToast) {
+        showToast(errMsg, 'error');
+      } else {
+        alert(errMsg);
+      }
+    } finally {
+      setIsDeleting(false);
     }
   };
 
   const getVisibilityIcon = (code) => {
     switch (code) {
       case 'BUSINESS_PARK':
-        return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '10px', fontSize: '0.72rem', fontWeight: 700, background: 'rgba(168, 85, 247, 0.15)', color: '#a855f7' }}><Globe size={11} /> Global Park</span>;
+        return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '10px', fontSize: '0.72rem', fontWeight: 700, background: 'rgba(168, 85, 247, 0.15)', color: '#a855f7' }}><Globe size={11} /> {t('reporting.saved.globalPark', 'Global Park')}</span>;
       case 'COMPANY':
-        return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '10px', fontSize: '0.72rem', fontWeight: 700, background: 'rgba(59, 130, 246, 0.15)', color: '#3b82f6' }}><Building2 size={11} /> Company</span>;
+        return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '10px', fontSize: '0.72rem', fontWeight: 700, background: 'rgba(59, 130, 246, 0.15)', color: '#3b82f6' }}><Building2 size={11} /> {t('reporting.saved.company', 'Company')}</span>;
       default:
-        return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '10px', fontSize: '0.72rem', fontWeight: 700, background: 'rgba(148, 163, 184, 0.15)', color: '#64748b' }}><User size={11} /> Private</span>;
+        return <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '10px', fontSize: '0.72rem', fontWeight: 700, background: 'rgba(148, 163, 184, 0.15)', color: '#64748b' }}><User size={11} /> {t('reporting.saved.private', 'Private')}</span>;
     }
   };
 
@@ -36,9 +55,9 @@ export default function SavedReportsTab({
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800 }}>Saved Report Presets & Query Library</h3>
+          <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800 }}>{t('reporting.saved.title', 'Saved Report Presets & Query Library')}</h3>
           <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            Reusable customized filter views and cross-module telemetry definitions
+            {t('reporting.saved.subtitle', 'Reusable customized filter views and cross-module telemetry definitions')}
           </p>
         </div>
 
@@ -48,18 +67,18 @@ export default function SavedReportsTab({
           className="btn btn-primary"
           style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 16px', borderRadius: '10px', fontSize: '0.85rem', fontWeight: 700 }}
         >
-          <Plus size={15} /> Save Active Query
+          <Plus size={15} /> {t('reporting.saved.saveActiveQuery', 'Save Active Query')}
         </button>
       </div>
 
       {loading ? (
-        <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>Loading saved reports...</div>
+        <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>{t('reporting.saved.loading', 'Loading saved reports...')}</div>
       ) : savedReports.length === 0 ? (
         <div className="glass-panel" style={{ padding: '48px', textAlign: 'center', borderRadius: '16px' }}>
           <Bookmark size={36} color="var(--text-muted)" style={{ margin: '0 auto 12px', opacity: 0.5 }} />
-          <h4 style={{ margin: '0 0 4px', fontSize: '1.05rem', fontWeight: 700 }}>No Saved Reports Yet</h4>
+          <h4 style={{ margin: '0 0 4px', fontSize: '1.05rem', fontWeight: 700 }}>{t('reporting.saved.noReports', 'No Saved Reports Yet')}</h4>
           <p style={{ margin: '0 0 16px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-            Configure your filters on any analytics tab and click "Save Current Preset" to store it here.
+            {t('reporting.saved.noReportsSub', 'Save your frequently used filter configurations for fast 1-click execution')}
           </p>
         </div>
       ) : (
@@ -103,12 +122,12 @@ export default function SavedReportsTab({
                     className="btn btn-primary"
                     style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '6px 14px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 700 }}
                   >
-                    <Play size={13} fill="#ffffff" /> Run Report
+                    <Play size={13} fill="#ffffff" /> {t('reporting.saved.runQuery', 'Run Report')}
                   </button>
 
                   <ActionButton
                     variant="delete"
-                    onClick={() => handleDelete(r.SavedReportID, r.ReportName)}
+                    onClick={() => setDeleteTarget({ id: r.SavedReportID, name: r.ReportName })}
                     title="Delete Saved Report"
                   />
                 </div>
@@ -117,6 +136,19 @@ export default function SavedReportsTab({
           ))}
         </div>
       )}
+
+      {/* Confirm Delete Dialog Modal */}
+      <ConfirmDialogModal
+        isOpen={Boolean(deleteTarget)}
+        title={t('reporting.saved.deleteTitle', 'Delete Saved Report')}
+        message={t('reporting.saved.deleteConfirm', { name: deleteTarget?.name || '' }, `Are you sure you want to permanently delete saved report '${deleteTarget?.name}'? This action cannot be undone.`)}
+        type="danger"
+        confirmText={t('common.delete', 'Delete Report')}
+        cancelText={t('common.cancel', 'Cancel')}
+        onConfirm={handleConfirmDelete}
+        onClose={() => setDeleteTarget(null)}
+        loading={isDeleting}
+      />
     </div>
   );
 }

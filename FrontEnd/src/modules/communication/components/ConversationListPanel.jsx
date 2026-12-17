@@ -99,24 +99,24 @@ export default function ConversationListPanel({
 
   const getPriorityBadge = (p) => {
     const priority = (p || '').toUpperCase();
-    if (priority === 'CRITICAL') return { color: '#ef4444', bg: 'rgba(239, 68, 68, 0.15)', label: 'Critical' };
-    if (priority === 'HIGH') return { color: '#f97316', bg: 'rgba(249, 115, 22, 0.15)', label: 'High' };
-    if (priority === 'MEDIUM') return { color: '#3b82f6', bg: 'rgba(59, 130, 246, 0.15)', label: 'Med' };
-    return { color: '#10b981', bg: 'rgba(16, 185, 129, 0.15)', label: 'Low' };
+    if (priority === 'CRITICAL') return { color: 'var(--color-error)', bg: 'var(--color-error-bg)', border: 'var(--color-error-border)', label: 'Critical' };
+    if (priority === 'HIGH') return { color: 'var(--color-warning)', bg: 'var(--color-warning-bg)', border: 'var(--color-warning-border)', label: 'High' };
+    if (priority === 'MEDIUM') return { color: 'var(--color-info)', bg: 'var(--color-info-bg)', border: 'var(--color-info-border)', label: 'Med' };
+    return { color: 'var(--color-success)', bg: 'var(--color-success-bg)', border: 'var(--color-success-border)', label: 'Low' };
   };
 
   const getStatusBadge = (s) => {
     const status = (s || '').toUpperCase();
     if (status === 'RESOLVED' || status === 'CLOSED') {
-      return { bg: 'rgba(74,222,128,0.12)', color: '#4ade80' };
+      return { bg: 'var(--color-success-bg)', color: 'var(--color-success)', border: 'var(--color-success-border)' };
     }
     if (status === 'IN_PROGRESS' || status === 'ASSIGNED') {
-      return { bg: 'rgba(99,102,241,0.15)', color: '#818cf8' };
+      return { bg: 'var(--color-primary-subtle)', color: 'var(--color-primary)', border: 'var(--color-primary-border)' };
     }
     if (status === 'CANCELLED') {
-      return { bg: 'rgba(239,68,68,0.12)', color: '#f87171' };
+      return { bg: 'var(--color-error-bg)', color: 'var(--color-error)', border: 'var(--color-error-border)' };
     }
-    return { bg: 'rgba(245,158,11,0.15)', color: '#fbbf24' };
+    return { bg: 'var(--color-warning-bg)', color: 'var(--color-warning)', border: 'var(--color-warning-border)' };
   };
 
   const getInitials = (name) => {
@@ -125,43 +125,43 @@ export default function ConversationListPanel({
   };
 
   return (
-    <div style={{
+    <div className="req-composer-card" style={{
       display: 'flex', flexDirection: 'column', height: '100%',
-      background: 'var(--bg-secondary)', border: '1px solid var(--glass-border-accent)',
-      borderRadius: '20px', overflow: 'hidden', boxShadow: 'var(--shadow-lg)'
+      background: 'var(--color-surface)', border: '1px solid var(--color-border)',
+      borderRadius: '16px', overflow: 'hidden', boxShadow: 'var(--shadow-sm)'
     }}>
       {/* ── Header ── */}
       <div style={{
-        padding: '16px 20px', borderBottom: '1px solid var(--glass-border)',
+        padding: '16px 18px', borderBottom: '1px solid var(--color-border-subtle)',
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-        background: 'var(--bg-tertiary)'
+        background: 'var(--color-elevated)'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{
-            padding: '9px', borderRadius: '12px',
-            background: 'linear-gradient(135deg, rgba(99,102,241,0.2) 0%, rgba(124,58,237,0.15) 100%)',
-            color: 'var(--accent-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center'
+            padding: '9px', borderRadius: '11px',
+            background: 'var(--color-primary-subtle)', border: '1px solid var(--color-primary-border)',
+            color: 'var(--color-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center'
           }}>
             <Inbox size={18} />
           </div>
           <div>
-            <div style={{ fontWeight: 800, fontSize: '0.98rem', color: 'var(--text-primary)' }}>
+            <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--color-text)', fontFamily: "'Outfit', sans-serif" }}>
               Discussions
             </div>
-            <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+            <div style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)' }}>
               {safeConversations.length} active ticket thread{safeConversations.length !== 1 ? 's' : ''}
             </div>
           </div>
         </div>
 
         <button
+          type="button"
           onClick={() => loadConversations(false)}
           disabled={loading}
           title="Refresh discussions"
+          className="btn btn-secondary"
           style={{
-            padding: '8px', borderRadius: '8px', border: '1px solid var(--glass-border)',
-            background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer',
-            display: 'flex', alignItems: 'center', transition: 'all 0.2s'
+            padding: '7px 10px', minHeight: '34px'
           }}
         >
           <RefreshCw size={14} className={loading ? 'spin' : ''} />
@@ -170,31 +170,28 @@ export default function ConversationListPanel({
 
       {/* ── Search Bar ── */}
       <div style={{
-        padding: '12px 16px', borderBottom: '1px solid var(--glass-border)',
-        background: 'rgba(255,255,255,0.01)', position: 'relative'
+        padding: '12px 14px', borderBottom: '1px solid var(--color-border-subtle)',
+        background: 'var(--color-surface)', position: 'relative'
       }}>
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: '8px',
-          padding: '8px 12px', borderRadius: '10px',
-          background: 'var(--bg-primary)', border: '1px solid var(--glass-border)'
-        }}>
-          <Search size={14} color="var(--text-muted)" />
+        <div style={{ position: 'relative' }}>
+          <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', pointerEvents: 'none' }} />
           <input
             type="text"
+            className="enterprise-input search-input"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search code, title, requester..."
-            style={{
-              flex: 1, border: 'none', background: 'transparent',
-              color: 'var(--text-primary)', fontSize: '0.84rem', outline: 'none'
-            }}
+            style={{ width: '100%', paddingLeft: '34px', paddingRight: searchQuery ? '30px' : '12px', fontSize: '0.875rem', minHeight: '38px' }}
           />
           {searchQuery && (
             <button
+              type="button"
               onClick={() => setSearchQuery('')}
+              aria-label="Clear search"
               style={{
-                background: 'none', border: 'none', color: 'var(--text-muted)',
-                cursor: 'pointer', fontSize: '0.8rem', padding: '0 4px'
+                position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)',
+                background: 'none', border: 'none', color: 'var(--color-text-muted)',
+                cursor: 'pointer', fontSize: '0.8125rem', padding: '0 4px'
               }}
             >
               ✕
@@ -205,9 +202,9 @@ export default function ConversationListPanel({
 
       {/* ── Filter Chips ── */}
       <div style={{
-        padding: '8px 16px', display: 'flex', gap: '6px',
-        borderBottom: '1px solid var(--glass-border)', overflowX: 'auto',
-        background: 'rgba(255,255,255,0.02)'
+        padding: '10px 14px', display: 'flex', gap: '6px',
+        borderBottom: '1px solid var(--color-border-subtle)', flexWrap: 'wrap',
+        background: 'var(--color-elevated)'
       }}>
         {[
           { id: 'ALL', label: 'All' },
@@ -218,15 +215,16 @@ export default function ConversationListPanel({
           const isActive = activeFilter === tab.id;
           return (
             <button
+              type="button"
               key={tab.id}
               onClick={() => setActiveFilter(tab.id)}
               style={{
-                padding: '4px 10px', borderRadius: '14px', border: '1px solid',
-                fontSize: '0.74rem', fontWeight: isActive ? 700 : 500,
+                padding: '5px 11px', borderRadius: '999px', border: '1px solid',
+                fontSize: '0.78125rem', fontWeight: isActive ? 600 : 500,
                 cursor: 'pointer', whiteSpace: 'nowrap', transition: 'all 0.15s ease',
-                background: isActive ? 'var(--accent-gradient)' : 'var(--bg-tertiary)',
-                borderColor: isActive ? 'transparent' : 'var(--glass-border)',
-                color: isActive ? '#ffffff' : (tab.highlight ? '#f87171' : 'var(--text-secondary)')
+                background: isActive ? 'var(--color-primary)' : 'var(--color-surface)',
+                borderColor: isActive ? 'var(--color-primary)' : 'var(--color-border)',
+                color: isActive ? '#ffffff' : (tab.highlight ? 'var(--color-error)' : 'var(--color-text-secondary)')
               }}
             >
               {tab.label}
@@ -242,19 +240,19 @@ export default function ConversationListPanel({
       }}>
         {loading && safeConversations.length === 0 ? (
           <div style={{ display: 'flex', justifyContent: 'center', padding: '50px' }}>
-            <Loader2 size={24} className="spin" color="var(--accent-primary)" />
+            <Loader2 size={24} className="spin" color="var(--color-primary)" />
           </div>
         ) : filtered.length === 0 ? (
           <div style={{
             display: 'flex', flexDirection: 'column', alignItems: 'center',
             justifyContent: 'center', padding: '50px 20px', textAlign: 'center'
           }}>
-            <MessageSquare size={32} color="rgba(99,102,241,0.25)" />
-            <div style={{ fontWeight: 700, fontSize: '0.92rem', color: 'var(--text-secondary)', marginTop: '12px' }}>
+            <MessageSquare size={32} style={{ color: 'var(--color-text-muted)', opacity: 0.45 }} />
+            <div style={{ fontWeight: 700, fontSize: '0.9375rem', color: 'var(--color-text)', marginTop: '12px' }}>
               {searchQuery ? 'No matching discussions' : 'No conversations found'}
             </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '4px', maxWidth: '240px' }}>
-              {searchQuery ? 'Try modifying your search or clearing filters.' : 'Tickets with active messaging will appear here.'}
+            <div style={{ fontSize: '0.8125rem', color: 'var(--color-text-muted)', marginTop: '4px', maxWidth: '240px' }}>
+              {searchQuery ? 'Try modifying your search or clearing filters.' : 'Requests with active messages will appear here.'}
             </div>
           </div>
         ) : (
@@ -272,38 +270,26 @@ export default function ConversationListPanel({
                 key={conv.ConversationID || conv.ReferenceIssueRequestID}
                 onClick={() => onSelectConversation?.(conv)}
                 style={{
-                  padding: '13px 14px', borderRadius: '14px',
+                  padding: '13px 14px', borderRadius: '12px',
                   background: isSelected
-                    ? 'linear-gradient(135deg, rgba(99,102,241,0.15) 0%, rgba(124,58,237,0.08) 100%)'
-                    : (hasUnread ? 'rgba(99,102,241,0.05)' : 'var(--bg-tertiary)'),
+                    ? 'var(--color-primary-subtle)'
+                    : (hasUnread ? 'var(--color-elevated)' : 'var(--color-surface)'),
                   border: isSelected
-                    ? '1.5px solid var(--accent-primary)'
-                    : (hasUnread ? '1px solid rgba(99,102,241,0.3)' : '1px solid var(--glass-border)'),
-                  cursor: 'pointer', transition: 'all 0.18s ease',
-                  borderLeft: isSelected ? '4px solid var(--accent-primary)' : undefined,
-                  boxShadow: isSelected ? '0 4px 15px rgba(99, 102, 241, 0.15)' : 'none'
-                }}
-                onMouseEnter={e => {
-                  if (!isSelected) {
-                    e.currentTarget.style.borderColor = 'rgba(99,102,241,0.3)';
-                    e.currentTarget.style.transform = 'translateY(-1px)';
-                  }
-                }}
-                onMouseLeave={e => {
-                  if (!isSelected) {
-                    e.currentTarget.style.borderColor = hasUnread ? 'rgba(99,102,241,0.3)' : 'var(--glass-border)';
-                    e.currentTarget.style.transform = 'translateY(0)';
-                  }
+                    ? '1.5px solid var(--color-primary)'
+                    : (hasUnread ? '1px solid var(--color-primary-border)' : '1px solid var(--color-border)'),
+                  cursor: 'pointer', transition: 'all 0.16s ease',
+                  borderLeft: isSelected ? '4px solid var(--color-primary)' : undefined
                 }}
               >
                 {/* Top Row: Code, Priority, Status, Time */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                     {conv.IssueRequestCode && (
                       <span style={{
-                        fontFamily: 'monospace', fontWeight: 800, fontSize: '0.72rem',
+                        fontFamily: "'Fira Code', monospace", fontWeight: 700, fontSize: '0.75rem',
                         padding: '2px 6px', borderRadius: '5px',
-                        background: 'rgba(99,102,241,0.12)', color: '#818cf8'
+                        background: 'var(--color-primary-subtle)', color: 'var(--color-primary)',
+                        border: '1px solid var(--color-primary-border)'
                       }}>
                         {conv.IssueRequestCode}
                       </span>
@@ -311,8 +297,9 @@ export default function ConversationListPanel({
 
                     {conv.RequestPriority && (
                       <span style={{
-                        fontSize: '0.66rem', fontWeight: 700, padding: '1px 5px',
-                        borderRadius: '4px', background: priorityBadge.bg, color: priorityBadge.color
+                        fontSize: '0.75rem', fontWeight: 600, padding: '2px 6px',
+                        borderRadius: '5px', background: priorityBadge.bg, color: priorityBadge.color,
+                        border: `1px solid ${priorityBadge.border}`
                       }}>
                         {priorityBadge.label}
                       </span>
@@ -320,53 +307,53 @@ export default function ConversationListPanel({
 
                     {conv.RequestStatus && (
                       <span style={{
-                        fontSize: '0.66rem', fontWeight: 700, padding: '1px 6px',
-                        borderRadius: '4px', ...statusStyle
+                        fontSize: '0.75rem', fontWeight: 600, padding: '2px 6px',
+                        borderRadius: '5px', background: statusStyle.bg, color: statusStyle.color,
+                        border: `1px solid ${statusStyle.border}`
                       }}>
                         {conv.RequestStatus}
                       </span>
                     )}
                   </div>
 
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>
                     {formatTime(conv.LastMessageAt || conv.CreatedDate)}
                   </span>
                 </div>
 
                 {/* Middle Row: Title */}
                 <div style={{
-                  fontWeight: hasUnread ? 800 : 600,
-                  fontSize: '0.88rem',
-                  color: isSelected ? 'var(--accent-primary)' : 'var(--text-primary)',
+                  fontWeight: hasUnread ? 700 : 600,
+                  fontSize: '0.9375rem',
+                  color: isSelected ? 'var(--color-primary)' : 'var(--color-text)',
                   overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                  marginBottom: '4px'
+                  marginBottom: '6px'
                 }}>
                   {conv.RequestTitle || conv.Title || 'Service Request'}
                 </div>
 
                 {/* Bottom Row: Context & Unread counter */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                   <div style={{
                     display: 'flex', alignItems: 'center', gap: '5px',
-                    fontSize: '0.72rem', color: 'var(--text-muted)',
+                    fontSize: '0.8125rem', color: 'var(--color-text-muted)',
                     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap'
                   }}>
                     {conv.TenantName && (
-                      <span>🏢 {conv.TenantName}</span>
+                      <span>{conv.TenantName}</span>
                     )}
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
                     {hasUnread && (
                       <span style={{
-                        padding: '2px 7px', borderRadius: '10px', fontSize: '0.66rem',
-                        fontWeight: 800, background: '#ef4444', color: '#ffffff',
-                        boxShadow: '0 0 8px rgba(239, 68, 68, 0.4)'
+                        padding: '2px 7px', borderRadius: '999px', fontSize: '0.75rem',
+                        fontWeight: 700, background: 'var(--color-error)', color: '#ffffff'
                       }}>
                         {conv.UnreadCount} new
                       </span>
                     )}
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
                       {conv.MessageCount || 0} msgs
                     </span>
                   </div>
@@ -381,29 +368,27 @@ export default function ConversationListPanel({
       {total > limit && (
         <div style={{
           display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          padding: '10px 16px', borderTop: '1px solid var(--glass-border)',
-          background: 'var(--bg-tertiary)', fontSize: '0.76rem'
+          padding: '10px 14px', borderTop: '1px solid var(--color-border-subtle)',
+          background: 'var(--color-elevated)', fontSize: '0.8125rem'
         }}>
           <button
+            type="button"
             disabled={page <= 1}
             onClick={() => setPage(p => p - 1)}
-            style={{
-              padding: '4px 10px', borderRadius: '6px', border: '1px solid var(--glass-border)',
-              background: 'transparent', color: 'var(--text-secondary)', cursor: page <= 1 ? 'not-allowed' : 'pointer'
-            }}
+            className="btn btn-secondary"
+            style={{ padding: '4px 10px', minHeight: '30px', fontSize: '0.8125rem' }}
           >
             ← Prev
           </button>
-          <span style={{ color: 'var(--text-muted)' }}>
+          <span style={{ color: 'var(--color-text-muted)' }}>
             Page {page} of {Math.ceil(total / limit)}
           </span>
           <button
+            type="button"
             disabled={page * limit >= total}
             onClick={() => setPage(p => p + 1)}
-            style={{
-              padding: '4px 10px', borderRadius: '6px', border: '1px solid var(--glass-border)',
-              background: 'transparent', color: 'var(--text-secondary)', cursor: page * limit >= total ? 'not-allowed' : 'pointer'
-            }}
+            className="btn btn-secondary"
+            style={{ padding: '4px 10px', minHeight: '30px', fontSize: '0.8125rem' }}
           >
             Next →
           </button>

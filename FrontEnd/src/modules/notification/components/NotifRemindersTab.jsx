@@ -6,17 +6,21 @@ import {
 } from 'lucide-react';
 import notificationApi from '../api/notificationApi';
 import issueManagementApi from '../../issue-management/api/issueManagementApi';
+import { SelectDropdown } from '../../../components/common/SelectDropdown';
+import { useAuth } from '../../authentication/contexts/AuthContext';
+import { usePermissionContext } from '../../role-permission-management/contexts/PermissionContext';
 
-const glassCard = {
-  background: 'var(--glass-bg)',
-  border: '1px solid var(--glass-border)',
-  borderRadius: 'var(--border-radius-lg, 18px)',
-  backdropFilter: 'blur(16px)',
-  padding: '24px',
-  boxShadow: '0 8px 32px rgba(0, 0, 0, 0.08)'
+const saasSurface = {
+  background: 'var(--color-surface)',
+  border: '1px solid var(--color-border)',
+  borderRadius: '16px',
+  padding: '22px',
+  boxShadow: 'var(--shadow-sm)'
 };
 
 export default function NotifRemindersTab({ onRefreshMetrics }) {
+  const { user } = useAuth();
+  const { isParkAdmin, isTechnician, hasPermission } = usePermissionContext();
   const [reminders, setReminders] = useState([]);
   const [requestsList, setRequestsList] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -33,12 +37,19 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
   });
   const [submitting, setSubmitting] = useState(false);
 
+  const currentUserId = user?.UserID || user?.userId || user?.id;
+
   const loadReminders = async () => {
     setLoading(true);
     try {
       const res = await notificationApi.getReminders();
       const raw = res.data?.data || [];
-      setReminders(Array.isArray(raw) ? raw : []);
+      const list = Array.isArray(raw) ? raw : [];
+      // Scope UI view strictly to the active session user who created the reminder
+      const scoped = currentUserId
+        ? list.filter(r => !r.CreatedBy || Number(r.CreatedBy) === Number(currentUserId))
+        : list;
+      setReminders(scoped);
     } catch (e) {
       console.error('Failed to load reminders:', e);
       setReminders([]);
@@ -49,7 +60,7 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
 
   useEffect(() => {
     loadReminders();
-  }, []);
+  }, [currentUserId]);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -63,11 +74,17 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showModal]);
 
-  // Fetch requests list for the dropdown
+  // Fetch requests list for the dropdown (scoped for Employees/Tenant Reps)
   useEffect(() => {
     const fetchIssues = async () => {
       try {
-        const res = await issueManagementApi.getIssues({ limit: 100 });
+        const isStaff = Boolean(isParkAdmin || isTechnician || hasPermission?.('ISSUE.VIEW_ALL') || hasPermission?.('DISPATCH.VIEW'));
+        const userId = user?.UserID || user?.userId || user?.id;
+        const params = { limit: 100 };
+        if (!isStaff && userId) {
+          params.requesterUserId = userId;
+        }
+        const res = await issueManagementApi.getIssues(params);
         const list = res.data?.data?.issues || res.data?.data || [];
         setRequestsList(Array.isArray(list) ? list : []);
       } catch (err) {
@@ -75,7 +92,7 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
       }
     };
     fetchIssues();
-  }, []);
+  }, [isParkAdmin, isTechnician, hasPermission, user]);
 
   const handleCreate = async (e) => {
     e?.preventDefault();
@@ -123,9 +140,9 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
     if (reminder.Status === 'COMPLETED') {
       return {
         label: 'COMPLETED',
-        color: '#10b981',
-        bg: 'rgba(16, 185, 129, 0.15)',
-        border: 'rgba(16, 185, 129, 0.3)'
+        color: 'var(--color-success)',
+        bg: 'var(--color-success-bg)',
+        border: 'var(--color-success-border)'
       };
     }
     const due = new Date(reminder.ReminderDateTime);
@@ -135,25 +152,25 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
     if (diffHours < 0) {
       return {
         label: 'OVERDUE',
-        color: '#ef4444',
-        bg: 'rgba(239, 68, 68, 0.15)',
-        border: 'rgba(239, 68, 68, 0.35)',
+        color: 'var(--color-error)',
+        bg: 'var(--color-error-bg)',
+        border: 'var(--color-error-border)',
         pulse: true
       };
     }
     if (diffHours <= 24) {
       return {
         label: 'DUE TODAY',
-        color: '#f59e0b',
-        bg: 'rgba(245, 158, 11, 0.15)',
-        border: 'rgba(245, 158, 11, 0.35)'
+        color: 'var(--color-warning)',
+        bg: 'var(--color-warning-bg)',
+        border: 'var(--color-warning-border)'
       };
     }
     return {
       label: 'UPCOMING',
-      color: '#6366f1',
-      bg: 'rgba(99, 102, 241, 0.15)',
-      border: 'rgba(99, 102, 241, 0.3)'
+      color: 'var(--color-primary)',
+      bg: 'var(--color-primary-subtle)',
+      border: 'var(--color-primary-border)'
     };
   };
 
@@ -185,86 +202,74 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* Header Bar */}
-      <div style={{
-        ...glassCard,
-        padding: '20px 24px',
+      <div className="req-composer-card" style={{
+        ...saasSurface,
+        padding: '18px 22px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         flexWrap: 'wrap',
         gap: '16px'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: '1 1 320px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: '1 1 280px', minWidth: 0 }}>
           <div style={{
-            width: '42px', height: '42px', borderRadius: '12px',
-            background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.25) 0%, rgba(217, 119, 6, 0.15) 100%)',
+            width: '42px', height: '42px', borderRadius: '12px', flexShrink: 0,
+            background: 'var(--color-warning-bg)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: '#f59e0b', border: '1px solid rgba(245, 158, 11, 0.35)'
+            color: 'var(--color-warning)', border: '1px solid var(--color-warning-border)'
           }}>
             <Clock size={20} />
           </div>
 
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <h3 style={{ margin: 0, color: 'var(--text-primary)', fontSize: '1.05rem', fontWeight: 800 }}>
-                Automated Task & SLA Reminders
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <h3 style={{ margin: 0, color: 'var(--color-text)', fontSize: '1.0625rem', fontWeight: 700, fontFamily: "'Outfit', sans-serif" }}>
+                Task & Follow-up Reminders
               </h3>
               <span style={{
-                background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b',
-                padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 800,
-                border: '1px solid rgba(245, 158, 11, 0.3)'
+                background: 'var(--color-warning-bg)', color: 'var(--color-warning)',
+                padding: '2px 9px', borderRadius: '999px', fontSize: '0.75rem', fontWeight: 700,
+                border: '1px solid var(--color-warning-border)'
               }}>
                 {pendingCount} Active
               </span>
             </div>
-            <p style={{ margin: '2px 0 0', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-              Schedule automated time-based alert dispatches for ticket follow-ups, SLA checkpoints & approvals
+            <p style={{ margin: '2px 0 0', color: 'var(--color-text-secondary)', fontSize: '0.875rem' }}>
+              Schedule personal reminders for request follow-ups and key deadlines
             </p>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           {/* Search Box */}
-          <div style={{ position: 'relative', width: '200px' }}>
-            <Search size={14} color="#94a3b8" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+          <div style={{ position: 'relative', width: '220px', maxWidth: '100%' }}>
+            <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', pointerEvents: 'none' }} />
             <input
               type="text"
+              className="enterprise-input search-input"
               placeholder="Search reminders..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              style={{
-                width: '100%', padding: '8px 12px 8px 34px',
-                borderRadius: '10px', background: 'var(--bg-tertiary)',
-                border: '1px solid var(--glass-border)', color: 'var(--text-primary)',
-                fontSize: '0.82rem', outline: 'none'
-              }}
+              style={{ width: '100%', paddingLeft: '36px', fontSize: '0.875rem', minHeight: '38px' }}
             />
           </div>
 
           <button
+            type="button"
             onClick={loadReminders}
             disabled={loading}
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: '6px',
-              padding: '8px 14px', borderRadius: '10px',
-              border: '1px solid var(--glass-border)', background: 'var(--bg-tertiary)',
-              color: 'var(--text-secondary)', fontSize: '0.82rem', fontWeight: 600,
-              cursor: 'pointer', transition: 'all 0.2s'
-            }}
+            className="btn btn-secondary"
+            style={{ minHeight: '38px', padding: '0 14px', fontSize: '0.875rem', gap: '6px' }}
           >
             <RefreshCw size={14} style={{ animation: loading ? 'spin 1s linear infinite' : 'none' }} />
             <span>Refresh</span>
           </button>
 
           <button
+            type="button"
             onClick={() => setShowModal(true)}
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: '6px',
-              padding: '9px 18px', borderRadius: '10px', border: 'none',
-              background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-              color: '#fff', fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer',
-              boxShadow: '0 4px 14px rgba(245, 158, 11, 0.35)', transition: 'all 0.2s'
-            }}
+            className="btn btn-primary"
+            style={{ minHeight: '38px', padding: '0 16px', fontSize: '0.875rem', gap: '6px' }}
           >
             <Plus size={16} />
             <span>New Reminder</span>
@@ -273,7 +278,7 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
       </div>
 
       {/* Filter Chips */}
-      <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px' }}>
+      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
         {[
           { id: 'ALL', label: 'All Reminders', count: reminders.length },
           { id: 'PENDING', label: 'Pending', count: pendingCount },
@@ -283,23 +288,24 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
           const isActive = activeFilter === chip.id;
           return (
             <button
+              type="button"
               key={chip.id}
               onClick={() => setActiveFilter(chip.id)}
               style={{
-                display: 'inline-flex', alignItems: 'center', gap: '6px',
-                padding: '7px 14px', borderRadius: 'var(--border-radius-lg, 18px)',
-                fontSize: '0.78rem', fontWeight: isActive ? 700 : 500,
-                background: isActive ? 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' : 'var(--bg-tertiary)',
-                border: isActive ? '1px solid transparent' : '1px solid var(--glass-border)',
-                color: isActive ? '#fff' : 'var(--text-secondary)',
-                cursor: 'pointer', transition: 'all 0.2s', whiteSpace: 'nowrap'
+                display: 'inline-flex', alignItems: 'center', gap: '8px',
+                padding: '7px 14px', borderRadius: '999px',
+                fontSize: '0.8125rem', fontWeight: isActive ? 600 : 500,
+                background: isActive ? 'var(--color-primary)' : 'var(--color-surface)',
+                border: `1px solid ${isActive ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                color: isActive ? '#ffffff' : 'var(--color-text-secondary)',
+                cursor: 'pointer', transition: 'all 0.16s ease', whiteSpace: 'nowrap'
               }}
             >
               <span>{chip.label}</span>
               <span style={{
-                fontSize: '0.68rem', padding: '1px 6px', borderRadius: '10px',
-                background: isActive ? 'rgba(255,255,255,0.25)' : 'rgba(148,163,184,0.15)',
-                color: isActive ? '#fff' : 'var(--text-muted)', fontWeight: 700
+                fontSize: '0.75rem', padding: '1px 7px', borderRadius: '999px',
+                background: isActive ? 'rgba(255,255,255,0.22)' : 'var(--color-elevated)',
+                color: isActive ? '#ffffff' : 'var(--color-text-muted)', fontWeight: 600
               }}>
                 {chip.count}
               </span>
@@ -310,22 +316,22 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
 
       {/* Reminders Cards Grid */}
       {loading ? (
-        <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '60px 0' }}>
-          <RefreshCw size={28} style={{ animation: 'spin 1s linear infinite', margin: '0 auto 12px', color: '#f59e0b' }} />
-          <span style={{ fontSize: '0.86rem' }}>Loading automated reminders...</span>
+        <div className="req-composer-card" style={{ ...saasSurface, textAlign: 'center', color: 'var(--color-text-muted)', padding: '56px 0' }}>
+          <RefreshCw size={26} style={{ animation: 'spin 1s linear infinite', margin: '0 auto 12px', color: 'var(--color-primary)' }} />
+          <span style={{ fontSize: '0.875rem' }}>Loading reminders...</span>
         </div>
       ) : filteredReminders.length === 0 ? (
-        <div style={{ ...glassCard, textAlign: 'center', padding: '60px 20px', color: 'var(--text-muted)' }}>
-          <Clock size={42} color="rgba(148, 163, 184, 0.3)" style={{ marginBottom: '12px' }} />
-          <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+        <div className="req-composer-card" style={{ ...saasSurface, textAlign: 'center', padding: '56px 20px', color: 'var(--color-text-muted)' }}>
+          <Clock size={40} style={{ margin: '0 auto 12px', opacity: 0.45 }} />
+          <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--color-text)' }}>
             No reminders found in this category
           </div>
-          <div style={{ fontSize: '0.8rem', marginTop: '4px' }}>
-            Click &ldquo;New Reminder&rdquo; above to set a scheduled notification.
+          <div style={{ fontSize: '0.875rem', marginTop: '4px', color: 'var(--color-text-secondary)' }}>
+            Click &ldquo;New Reminder&rdquo; above to schedule a follow-up alert.
           </div>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '18px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))', gap: '16px' }}>
           {filteredReminders.map((r, i) => {
             const urgency = getUrgencyStatus(r);
             const isCompleted = r.Status === 'COMPLETED';
@@ -333,31 +339,24 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
             return (
               <div
                 key={r.NotificationReminderID || i}
+                className="req-composer-card transition-all"
                 style={{
-                  ...glassCard,
+                  ...saasSurface,
                   position: 'relative',
-                  padding: '22px',
+                  padding: '20px',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  border: isCompleted ? '1px solid var(--glass-border)' : `1px solid ${urgency.border}`,
-                  opacity: isCompleted ? 0.75 : 1,
-                  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                  boxShadow: isCompleted ? 'none' : `0 4px 20px ${urgency.bg}`,
-                  animation: `fadeInUp 0.25s ease-out ${Math.min(i * 0.05, 0.4)}s both`
-                }}
-                onMouseEnter={e => {
-                  e.currentTarget.style.transform = 'translateY(-3px)';
-                }}
-                onMouseLeave={e => {
-                  e.currentTarget.style.transform = 'translateY(0)';
+                  border: isCompleted ? '1px solid var(--color-border)' : `1px solid ${urgency.border}`,
+                  opacity: isCompleted ? 0.72 : 1,
+                  animation: `fadeInUp 0.22s ease-out ${Math.min(i * 0.04, 0.3)}s both`
                 }}
               >
                 <div>
                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', marginBottom: '10px' }}>
                     <h4 style={{
-                      margin: 0, color: 'var(--text-primary)',
-                      fontSize: '0.98rem', fontWeight: 800,
+                      margin: 0, color: 'var(--color-text)',
+                      fontSize: '1rem', fontWeight: 700,
                       textDecoration: isCompleted ? 'line-through' : 'none'
                     }}>
                       {r.Title}
@@ -366,8 +365,8 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
                     <span style={{
                       background: urgency.bg, color: urgency.color,
                       border: `1px solid ${urgency.border}`,
-                      padding: '2px 8px', borderRadius: '6px', fontSize: '0.68rem',
-                      fontWeight: 800, letterSpacing: '0.4px', whiteSpace: 'nowrap'
+                      padding: '2px 8px', borderRadius: '6px', fontSize: '0.75rem',
+                      fontWeight: 700, whiteSpace: 'nowrap'
                     }}>
                       {urgency.label}
                     </span>
@@ -375,8 +374,8 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
 
                   {r.MessageText && (
                     <p style={{
-                      margin: '0 0 14px', color: 'var(--text-secondary)',
-                      fontSize: '0.85rem', lineHeight: 1.55,
+                      margin: '0 0 14px', color: 'var(--color-text-secondary)',
+                      fontSize: '0.875rem', lineHeight: 1.55,
                       whiteSpace: 'pre-wrap'
                     }}>
                       {r.MessageText}
@@ -386,28 +385,28 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
 
                 <div style={{
                   paddingTop: '14px',
-                  borderTop: '1px solid var(--glass-border)',
+                  borderTop: '1px solid var(--color-border-subtle)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   flexWrap: 'wrap',
                   gap: '8px'
                 }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                     <span style={{
-                      fontSize: '0.74rem', color: urgency.color, fontWeight: 700,
+                      fontSize: '0.8125rem', color: urgency.color, fontWeight: 600,
                       display: 'flex', alignItems: 'center', gap: '5px'
                     }}>
-                      <Calendar size={12} />
+                      <Calendar size={13} />
                       <span>{formatDate(r.ReminderDateTime)}</span>
                     </span>
 
                     {r.LinkedIssueRequestID && (
                       <span style={{
-                        fontSize: '0.72rem', color: '#818cf8', fontWeight: 700,
+                        fontSize: '0.8125rem', color: 'var(--color-primary)', fontWeight: 600,
                         display: 'flex', alignItems: 'center', gap: '4px'
                       }}>
-                        <FileText size={11} />
+                        <FileText size={12} />
                         <span>Linked Request #{r.LinkedIssueRequestID}</span>
                       </span>
                     )}
@@ -415,29 +414,22 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
 
                   {!isCompleted && (
                     <button
+                      type="button"
                       onClick={() => handleComplete(r.NotificationReminderID)}
                       disabled={completingId === r.NotificationReminderID}
                       style={{
                         padding: '6px 14px', borderRadius: '8px',
-                        background: 'rgba(16, 185, 129, 0.15)', color: '#10b981',
-                        border: '1px solid rgba(16, 185, 129, 0.3)',
-                        fontSize: '0.76rem', fontWeight: 700, cursor: 'pointer',
-                        display: 'flex', alignItems: 'center', gap: '5px',
-                        transition: 'all 0.2s'
-                      }}
-                      onMouseEnter={e => {
-                        e.currentTarget.style.background = '#10b981';
-                        e.currentTarget.style.color = '#fff';
-                      }}
-                      onMouseLeave={e => {
-                        e.currentTarget.style.background = 'rgba(16, 185, 129, 0.15)';
-                        e.currentTarget.style.color = '#10b981';
+                        background: 'var(--color-success-bg)', color: 'var(--color-success)',
+                        border: '1px solid var(--color-success-border)',
+                        fontSize: '0.8125rem', fontWeight: 600, cursor: 'pointer',
+                        display: 'inline-flex', alignItems: 'center', gap: '5px',
+                        transition: 'all 0.16s'
                       }}
                     >
                       {completingId === r.NotificationReminderID ? (
-                        <Loader2 size={13} style={{ animation: 'spin 1s linear infinite' }} />
+                        <Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} />
                       ) : (
-                        <Check size={13} />
+                        <Check size={14} />
                       )}
                       <span>Mark Done</span>
                     </button>
@@ -452,32 +444,33 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
       {/* Create Reminder Modal */}
       {showModal && (
         <div style={{
-          position: 'fixed', inset: 0, background: 'var(--modal-backdrop, rgba(16, 20, 24, 0.78))',
-          backdropFilter: 'blur(16px)', display: 'flex', alignItems: 'center',
+          position: 'fixed', inset: 0, background: 'var(--modal-backdrop, rgba(16, 20, 24, 0.72))',
+          backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center',
           justifyContent: 'center', zIndex: 10000, padding: '20px'
         }} onClick={() => setShowModal(false)}>
           <div style={{
-            ...glassCard, width: '500px', maxWidth: '100%',
-            border: '1px solid rgba(245, 158, 11, 0.35)',
-            boxShadow: '0 24px 64px rgba(0,0,0,0.6)',
-            animation: 'fadeInUp 0.25s ease-out'
+            ...saasSurface, width: '500px', maxWidth: '100%',
+            border: '1px solid var(--color-border)',
+            boxShadow: 'var(--shadow-lg)',
+            animation: 'fadeInUp 0.22s ease-out'
           }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <div style={{
-                  width: '38px', height: '38px', borderRadius: '10px',
-                  background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b',
+                  width: '40px', height: '40px', borderRadius: '10px',
+                  background: 'var(--color-primary-subtle)', color: 'var(--color-primary)',
+                  border: '1px solid var(--color-primary-border)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  boxShadow: '0 4px 12px rgba(245, 158, 11, 0.2)', flexShrink: 0
+                  flexShrink: 0
                 }}>
                   <Clock size={20} />
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, color: 'var(--text-primary)', fontSize: '1.1rem', fontWeight: 800 }}>
-                    Schedule New Reminder
+                  <h3 style={{ margin: 0, color: 'var(--color-text)', fontSize: '1.125rem', fontWeight: 700, fontFamily: "'Outfit', sans-serif" }}>
+                    Schedule Reminder
                   </h3>
-                  <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                    Automated alert notification will trigger at the chosen time
+                  <span style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
+                    Set a date and time for a follow-up alert
                   </span>
                 </div>
               </div>
@@ -493,7 +486,7 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
 
             <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px' }}>
+                <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, color: 'var(--color-text)', marginBottom: '6px' }}>
                   Reminder Title *
                 </label>
                 <input
@@ -502,16 +495,12 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
                   placeholder="e.g. Check UPS battery backup voltage"
                   value={form.Title}
                   onChange={(e) => setForm({ ...form, Title: e.target.value })}
-                  style={{
-                    width: '100%', padding: '10px 14px', borderRadius: '10px',
-                    background: 'var(--bg-tertiary)', border: '1px solid rgba(245, 158, 11, 0.3)',
-                    color: 'var(--text-primary)', fontSize: '0.86rem', outline: 'none', boxSizing: 'border-box'
-                  }}
+                  className="enterprise-input"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px' }}>
+                <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, color: 'var(--color-text)', marginBottom: '6px' }}>
                   Scheduled Trigger Date & Time *
                 </label>
                 <input
@@ -519,60 +508,43 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
                   required
                   value={form.ReminderDateTime}
                   onChange={(e) => setForm({ ...form, ReminderDateTime: e.target.value })}
-                  style={{
-                    width: '100%', padding: '10px 14px', borderRadius: '10px',
-                    background: 'var(--bg-tertiary)', border: '1px solid rgba(245, 158, 11, 0.3)',
-                    color: 'var(--text-primary)', fontSize: '0.86rem', outline: 'none', boxSizing: 'border-box'
-                  }}
+                  className="enterprise-input"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px' }}>
+                <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, color: 'var(--color-text)', marginBottom: '6px' }}>
                   Link to Ticket / Service Request (Optional)
                 </label>
-                <div style={{ position: 'relative' }}>
-                  <select
-                    value={form.LinkedIssueRequestID}
-                    onChange={(e) => setForm({ ...form, LinkedIssueRequestID: e.target.value })}
-                    style={{
-                      width: '100%', padding: '10px 36px 10px 14px', borderRadius: '10px',
-                      background: 'var(--bg-tertiary)', border: '1px solid var(--glass-border)',
-                      color: 'var(--text-primary)', fontSize: '0.84rem', outline: 'none',
-                      appearance: 'none', cursor: 'pointer', boxSizing: 'border-box'
-                    }}
-                  >
-                    <option value="">No linked ticket (General Reminder)</option>
-                    {requestsList.map(r => {
-                      const id = String(r.IssueRequestID || r.RequestID);
-                      const code = r.RequestCode || `REQ-${id}`;
-                      const title = (r.Title || '').slice(0, 40);
-                      return (
-                        <option key={id} value={id}>
-                          {code} &bull; {title}
-                        </option>
-                      );
-                    })}
-                  </select>
-                  <ChevronDown size={16} color="#94a3b8" style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
-                </div>
+                <SelectDropdown
+                  value={form.LinkedIssueRequestID}
+                  onChange={(val) => setForm({ ...form, LinkedIssueRequestID: val })}
+                  options={requestsList.map(r => {
+                    const id = String(r.IssueRequestID || r.RequestID);
+                    const code = r.IssueRequestCode || r.RequestCode || `REQ-${id}`;
+                    return {
+                      value: id,
+                      label: (r.Title || '').slice(0, 60),
+                      badge: code
+                    };
+                  })}
+                  placeholder="No linked ticket (General Reminder)"
+                  clearable
+                  clearLabel="No linked ticket (General Reminder)"
+                />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px' }}>
+                <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, color: 'var(--color-text)', marginBottom: '6px' }}>
                   Notes / Detailed Description
                 </label>
                 <textarea
                   rows={3}
-                  placeholder="Additional context, action steps, or technician notes..."
+                  placeholder="Additional context or follow-up notes..."
                   value={form.MessageText}
                   onChange={(e) => setForm({ ...form, MessageText: e.target.value })}
-                  style={{
-                    width: '100%', padding: '10px 14px', borderRadius: '10px',
-                    background: 'var(--bg-tertiary)', border: '1px solid var(--glass-border)',
-                    color: 'var(--text-primary)', fontSize: '0.84rem', outline: 'none',
-                    resize: 'vertical', fontFamily: 'inherit', boxSizing: 'border-box'
-                  }}
+                  className="enterprise-input"
+                  style={{ resize: 'vertical' }}
                 />
               </div>
 
@@ -580,11 +552,8 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  style={{
-                    padding: '10px 18px', borderRadius: '10px',
-                    background: 'var(--bg-tertiary)', border: '1px solid var(--glass-border)',
-                    color: 'var(--text-secondary)', fontSize: '0.84rem', fontWeight: 600, cursor: 'pointer'
-                  }}
+                  className="btn btn-secondary"
+                  style={{ minHeight: '40px', padding: '0 18px', fontSize: '0.875rem' }}
                 >
                   Cancel
                 </button>
@@ -592,13 +561,12 @@ export default function NotifRemindersTab({ onRefreshMetrics }) {
                 <button
                   type="submit"
                   disabled={submitting || !form.Title.trim() || !form.ReminderDateTime}
+                  className="btn btn-primary"
                   style={{
-                    display: 'inline-flex', alignItems: 'center', gap: '8px',
-                    padding: '10px 22px', borderRadius: '10px', border: 'none',
-                    background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-                    color: '#fff', fontSize: '0.84rem', fontWeight: 700,
-                    cursor: submitting ? 'wait' : 'pointer',
-                    boxShadow: '0 4px 14px rgba(245, 158, 11, 0.35)', transition: 'all 0.2s'
+                    minHeight: '40px',
+                    padding: '0 20px',
+                    fontSize: '0.875rem',
+                    gap: '8px'
                   }}
                 >
                   {submitting ? (

@@ -123,15 +123,29 @@ export const approvalRuleEngineService = {
           deptManagerUserId = dept.ManagerUserID;
         }
 
-        // Fallback: If ManagerUserID is null in Department, check EmployeeAssignment for a user with DEPARTMENT_MANAGER role
-        if (!deptManagerUserId) {
+        // Direct check: User table where DepartmentID = ? with DEPARTMENT_MANAGER role
+        const [directManager] = await query(
+          `SELECT u.UserID 
+           FROM \`User\` u
+           JOIN UserRole ur ON u.UserID = ur.UserID
+           JOIN Role r ON ur.RoleID = r.RoleID
+           WHERE u.DepartmentID = ? AND u.IsActive = 1 AND u.IsDeleted = 0
+             AND r.RoleCode IN ('DEPARTMENT_MANAGER', 'FACILITY_MANAGER', 'MANAGER')
+           ORDER BY (u.UserID = ?) DESC, u.UserID ASC
+           LIMIT 1`,
+          [deptId, deptManagerUserId || 0]
+        );
+        if (directManager) {
+          deptManagerUserId = directManager.UserID;
+        } else if (!deptManagerUserId) {
+          // Fallback: check EmployeeAssignment for a user with DEPARTMENT_MANAGER role
           const [managerUser] = await query(
             `SELECT ea.UserID 
              FROM EmployeeAssignment ea
              JOIN UserRole ur ON ea.UserID = ur.UserID
              JOIN Role r ON ur.RoleID = r.RoleID
              WHERE ea.DepartmentID = ? AND ea.IsActive = 1 AND ea.IsDeleted = 0
-               AND r.RoleCode = 'DEPARTMENT_MANAGER'
+               AND r.RoleCode IN ('DEPARTMENT_MANAGER', 'FACILITY_MANAGER', 'MANAGER')
              LIMIT 1`,
             [deptId]
           );

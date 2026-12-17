@@ -3,6 +3,7 @@ import { usePermissionContext } from '../../modules/role-permission-management/c
 import EmployeeDashboardPage from '../../modules/issue-management/pages/EmployeeDashboardPage';
 import TechnicianDashboardPage from '../../modules/technician/pages/TechnicianDashboardPage';
 import ManagerDashboardPage from '../../modules/issue-management/pages/ManagerDashboardPage';
+import TenantRepresentativeDashboardPage from '../../modules/tenant/pages/TenantRepresentativeDashboardPage';
 import AdminDashboardPage from '../../pages/AdminDashboardPage';
 
 export function DashboardRouter() {
@@ -34,7 +35,8 @@ export function DashboardRouter() {
 
   const isTechnicianUser = hasPermission('Issue.Read.Assigned') && !isCompanyAdmin && !hasPermission('Issue.Assign') && !hasPermission('Building.Read');
   const isManagerUser = !isCompanyAdmin && (hasPermission('Issue.Assign') || hasPermission('Issue.Approve'));
-  const isManagementUser = isCompanyAdmin || hasPermission('Building.Read') || hasPermission('Tenant.Read');
+  const isTenantRepUser = isCompanyAdmin || ['TENANT_REPRESENTATIVE', 'TENANT_ADMIN', 'COMPANY_ADMIN'].includes(roleCode) || Boolean(user?.TenantID && !isTechnicianUser && !isManagerUser);
+  const isManagementUser = hasPermission('Building.Read');
 
   if (isTechnicianUser) {
     return <TechnicianDashboardPage />;
@@ -42,6 +44,10 @@ export function DashboardRouter() {
 
   if (isManagerUser) {
     return <ManagerDashboardPage />;
+  }
+
+  if (isTenantRepUser) {
+    return <TenantRepresentativeDashboardPage />;
   }
 
   if (isManagementUser) {

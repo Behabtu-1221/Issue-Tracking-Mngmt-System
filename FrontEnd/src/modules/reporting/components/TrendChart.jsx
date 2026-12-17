@@ -1,12 +1,16 @@
 import React, { useState, useMemo } from 'react';
 import { Eye, EyeOff, BarChart2, TrendingUp, Layers } from 'lucide-react';
+import { useTranslation } from '../../../i18n';
 
 export default function TrendChart({
   data = [],
-  title = 'Incident Volume & Resolution Velocity',
-  subtitle = 'Daily volume trend and completion rate comparison',
+  title = null,
+  subtitle = null,
   height = 260
 }) {
+  const { t } = useTranslation();
+  const effectiveTitle = title || t('reporting.executiveView.trendTitle', 'Campus Incident Volume & Resolution Trend');
+  const effectiveSubtitle = subtitle !== undefined ? subtitle : t('reporting.executiveView.trendSubtitle', 'Interactive daily trend comparing total incoming requests to resolved work');
   const [hoveredPoint, setHoveredPoint] = useState(null);
   const [activeSeries, setActiveSeries] = useState({
     total: true,
@@ -89,8 +93,8 @@ export default function TrendChart({
       {/* Header with Title and Interactive Series Toggles */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
         <div>
-          <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>{title}</h3>
-          {subtitle && <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>{subtitle}</p>}
+          <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>{effectiveTitle}</h3>
+          {effectiveSubtitle && <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>{effectiveSubtitle}</p>}
         </div>
 
         {/* Series Toggles & View Mode */}
@@ -115,7 +119,7 @@ export default function TrendChart({
             }}
           >
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#3b82f6' }} />
-            Total Volume
+            {t('reporting.charts.incomingVolume', 'Total Volume')}
           </button>
 
           {/* Resolved Toggle */}
@@ -138,7 +142,7 @@ export default function TrendChart({
             }}
           >
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981' }} />
-            Resolved
+            {t('reporting.charts.resolved', 'Resolved')}
           </button>
 
           {/* Critical Toggle */}
@@ -161,14 +165,14 @@ export default function TrendChart({
             }}
           >
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#ef4444' }} />
-            Critical (P1)
+            {t('reporting.requests.major', 'Critical (P1)')}
           </button>
         </div>
       </div>
 
       {chartData.length === 0 ? (
         <div style={{ height: `${height}px`, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-          No trend activity records available for this selected date range
+          {t('reporting.charts.noData', 'No trend activity records available for this selected date range')}
         </div>
       ) : (
         <div style={{ width: '100%', position: 'relative' }}>
@@ -334,12 +338,12 @@ export default function TrendChart({
                   <strong>{hoveredPoint.total}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: '16px' }}>
-                  <span style={{ color: '#6ee7b7' }}>Resolved Tickets:</span>
-                  <strong style={{ color: '#6ee7b7' }}>{hoveredPoint.resolved}</strong>
+                  <span style={{ color: 'var(--color-success, #10b981)' }}>Resolved Tickets:</span>
+                  <strong style={{ color: 'var(--color-success, #10b981)' }}>{hoveredPoint.resolved}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: '16px' }}>
-                  <span style={{ color: '#fca5a5' }}>Critical (P1):</span>
-                  <strong style={{ color: '#fca5a5' }}>{hoveredPoint.critical}</strong>
+                  <span style={{ color: 'var(--color-danger, #ef4444)' }}>Critical (P1):</span>
+                  <strong style={{ color: 'var(--color-danger, #ef4444)' }}>{hoveredPoint.critical}</strong>
                 </div>
               </div>
             </div>

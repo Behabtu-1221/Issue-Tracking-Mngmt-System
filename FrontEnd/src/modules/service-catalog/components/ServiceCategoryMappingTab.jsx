@@ -19,8 +19,14 @@ export default function ServiceCategoryMappingTab() {
   const { t } = useTranslation();
   const { user, isParkAdmin, isCompanyAdmin, hasPermission } = usePermissionContext();
   const roleCode = (user?.userTypeCode || user?.UserTypeCode || (user?.roles && user?.roles[0]?.RoleCode) || '').toUpperCase();
-  const isEmployee = roleCode === 'EMPLOYEE' || (!isParkAdmin && !isCompanyAdmin && !hasPermission('Service.Create'));
-  const canManageMappings = !isEmployee && (hasPermission('Service.Update') || isParkAdmin || isCompanyAdmin);
+  const isTenantOrRequester = Boolean(
+    isCompanyAdmin ||
+    user?.TenantID != null ||
+    user?.tenantId != null ||
+    ['EMPLOYEE', 'TECHNICIAN', 'PARK_TECHNICIAN', 'TENANT_REPRESENTATIVE', 'TENANT_ADMIN', 'COMPANY_ADMIN'].includes(roleCode)
+  );
+  const canManageMappings = !isTenantOrRequester && (isParkAdmin || hasPermission('Service.Update'));
+  const isEmployee = !canManageMappings;
 
   const [mappings, setMappings] = useState([]);
   const [categories, setCategories] = useState([]);

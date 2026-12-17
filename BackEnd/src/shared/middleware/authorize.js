@@ -176,5 +176,18 @@ export const authorizePermissions = (...requiredPermissions) => {
   };
 };
 
-export default { authorizeRoles, authorizePermissions };
+/**
+ * Reject mutating Service Catalog actions from tenant-scoped users / representatives
+ * even if their account carries a generic ADMIN/company-admin user type code.
+ */
+export const denyTenantActor = (req, res, next) => {
+  const typeCode = (req.actor?.userTypeCode || '').toUpperCase();
+  const isTenantType = typeCode.includes('TENANT') || typeCode === 'COMPANY_ADMIN' || typeCode === 'EMPLOYEE';
+  if (req.actor?.tenantId || isTenantType) {
+    return next(new AppError('Permission denied: Tenant representatives can only view the catalog and request services', 403));
+  }
+  return next();
+};
+
+export default { authorizeRoles, authorizePermissions, denyTenantActor };
 

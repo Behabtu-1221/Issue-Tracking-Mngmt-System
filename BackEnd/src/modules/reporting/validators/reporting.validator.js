@@ -2,7 +2,7 @@ import Joi from 'joi';
 
 // ── Standard Report Query Filters ──
 export const reportFilterSchema = Joi.object({
-  dateRange: Joi.string().valid('TODAY', '7D', '30D', '90D', 'YTD', '1Y', 'CUSTOM').optional(),
+  dateRange: Joi.string().valid('ALL', 'TODAY', '7D', '30D', '90D', 'YTD', '1Y', 'CUSTOM').optional(),
   startDate: Joi.string().isoDate().optional().allow('', null),
   endDate: Joi.string().isoDate().optional().allow('', null),
   tenantId: Joi.number().integer().positive().optional().allow('', null),
@@ -13,13 +13,14 @@ export const reportFilterSchema = Joi.object({
   priority: Joi.string().valid('P1', 'P2', 'P3', 'P4', 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW').optional().allow('', null),
   status: Joi.string().optional().allow('', null),
   serviceCategoryId: Joi.number().integer().positive().optional().allow('', null),
+  categoryId: Joi.number().integer().positive().optional().allow('', null),
   serviceId: Joi.number().integer().positive().optional().allow('', null),
   search: Joi.string().max(200).optional().allow('', null),
   page: Joi.number().integer().min(1).default(1),
   limit: Joi.number().integer().min(1).max(500).default(50),
   sortBy: Joi.string().max(50).default('CreatedDate'),
   sortOrder: Joi.string().valid('ASC', 'DESC', 'asc', 'desc').default('DESC'),
-  format: Joi.string().valid('JSON', 'CSV', 'EXCEL', 'PDF').default('JSON')
+  format: Joi.string().valid('JSON', 'CSV', 'EXCEL', 'XLSX', 'XLS', 'PDF', 'HTML').default('JSON')
 });
 
 // ── Saved Report Definition ──

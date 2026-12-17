@@ -3,12 +3,14 @@ import {
   Activity, CheckCircle2, Clock, AlertTriangle, AlertOctagon,
   TrendingUp, ShieldAlert, BarChart3, Users, Zap, ArrowUpRight
 } from 'lucide-react';
+import { useTranslation } from '../../../../i18n';
 import KPICard from '../KPICard';
 import TrendChart from '../TrendChart';
 import DistributionBarChart from '../DistributionBarChart';
 import RadialGaugeChart from '../RadialGaugeChart';
 
 export default function ExecutiveTab({ data, loading }) {
+  const { t } = useTranslation();
   const kpis = data?.kpis || {};
   const volumeTrend = data?.volumeTrend || [];
   const priorityDistribution = data?.priorityDistribution || [];
@@ -34,27 +36,27 @@ export default function ExecutiveTab({ data, loading }) {
       }}>
         <div>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '3px 10px', borderRadius: '12px', background: 'rgba(37, 99, 235, 0.2)', color: '#3b82f6', fontSize: '0.72rem', fontWeight: 800, textTransform: 'uppercase', marginBottom: '8px' }}>
-            <Activity size={12} /> Real-Time Operational Intelligence
+            <Activity size={12} /> {t('reporting.executiveView.bannerTag', 'Real-Time Operational Intelligence')}
           </div>
           <h2 style={{ fontSize: '1.45rem', fontWeight: 800, margin: '0 0 6px', color: 'var(--text-primary)' }}>
-            Campus Incident & Service Performance Overview
+            {t('reporting.executiveView.bannerTitle', 'Campus Incident & Service Performance Overview')}
           </h2>
           <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-            Real-time cross-tenant telemetry aggregating incident throughput, SLA commitment adherence, and multi-department resolution speed across all campus facilities.
+            {t('reporting.executiveView.bannerDesc', 'Real-time cross-tenant telemetry aggregating incident throughput, SLA commitment adherence, and multi-department resolution speed across all campus facilities.')}
           </p>
 
           <div style={{ display: 'flex', gap: '16px', marginTop: '16px', flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#10b981' }} />
               <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                Resolution Velocity: <strong>{kpis.resolutionRatePct || 0}%</strong>
+                {t('reporting.kpis.resolutionVelocity', 'Resolution Velocity')}: <strong>{kpis.resolutionRatePct || 0}%</strong>
               </span>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#3b82f6' }} />
               <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                Avg Turnaround: <strong>{kpis.avgResolutionHours || 0} hrs</strong>
+                {t('reporting.kpis.avgTurnaround', 'Avg Turnaround')}: <strong>{kpis.avgResolutionHours || 0} hrs</strong>
               </span>
             </div>
           </div>
@@ -66,23 +68,23 @@ export default function ExecutiveTab({ data, loading }) {
           justifyContent: 'space-around',
           alignItems: 'center',
           gap: '16px',
-          background: 'rgba(15, 23, 42, 0.04)',
+          background: 'var(--color-elevated, rgba(148, 163, 184, 0.06))',
           borderRadius: '16px',
           padding: '16px',
-          border: '1px solid rgba(148, 163, 184, 0.15)'
+          border: '1px solid var(--color-border, rgba(148, 163, 184, 0.15))'
         }}>
           <RadialGaugeChart
             value={kpis.slaCompliancePct || 0}
-            title="SLA Compliance"
-            subtitle="Campus Target (90%)"
+            title={t('reporting.kpis.slaCompliance', 'SLA Compliance Rate')}
+            subtitle={t('reporting.executiveView.campusTarget', 'Campus Target (≥90%)')}
             size={135}
             strokeWidth={11}
           />
 
           <RadialGaugeChart
             value={kpis.resolutionRatePct || 0}
-            title="Resolution Velocity"
-            subtitle="Resolved vs Open"
+            title={t('reporting.kpis.resolutionVelocity', 'Resolution Velocity')}
+            subtitle={t('reporting.executiveView.resolvedVsOpen', 'Resolved vs Open')}
             size={135}
             strokeWidth={11}
             targetValue={80}
@@ -93,9 +95,9 @@ export default function ExecutiveTab({ data, loading }) {
       {/* 4 Primary Executive KPI Cards with Sparklines */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
         <KPICard
-          title="Total Ticket Volume"
+          title={t('reporting.kpis.totalVolume', 'Total Ticket Volume')}
           value={loading ? '...' : kpis.totalRequests || 0}
-          subtext={`${kpis.openRequests || 0} currently active / pending`}
+          subtext={`${kpis.openRequests || 0} ${t('reporting.kpis.activePending', 'currently active / pending')}`}
           icon={Activity}
           iconBg="rgba(59, 130, 246, 0.15)"
           iconColor="#3b82f6"
@@ -106,20 +108,20 @@ export default function ExecutiveTab({ data, loading }) {
         />
 
         <KPICard
-          title="Resolution Velocity"
+          title={t('reporting.kpis.resolutionVelocity', 'Resolution Velocity')}
           value={loading ? '...' : `${kpis.resolutionRatePct || 0}%`}
-          subtext={`${kpis.closedRequests || 0} resolved successfully`}
+          subtext={`${kpis.closedRequests || 0} ${t('reporting.kpis.resolvedSuccessfully', 'resolved successfully')}`}
           icon={CheckCircle2}
           iconBg="rgba(16, 185, 129, 0.15)"
           iconColor="#10b981"
           accentColor="#10b981"
-          trend={{ direction: kpis.resolutionRatePct >= 75 ? 'up' : 'neutral', label: 'Healthy Target' }}
+          trend={{ direction: kpis.resolutionRatePct >= 75 ? 'up' : 'neutral', label: t('reporting.kpis.healthyTarget', 'Healthy Target') }}
         />
 
         <KPICard
-          title="SLA Compliance Rate"
+          title={t('reporting.kpis.slaCompliance', 'SLA Compliance Rate')}
           value={loading ? '...' : `${kpis.slaCompliancePct || 0}%`}
-          subtext={`${kpis.totalSlaBreaches || 0} total violations recorded`}
+          subtext={`${kpis.totalSlaBreaches || 0} ${t('reporting.kpis.breachesRecorded', 'total violations recorded')}`}
           icon={Clock}
           iconBg="rgba(245, 158, 11, 0.15)"
           iconColor="#f59e0b"
@@ -128,14 +130,14 @@ export default function ExecutiveTab({ data, loading }) {
         />
 
         <KPICard
-          title="Average Turnaround"
+          title={t('reporting.kpis.avgTurnaround', 'Average Turnaround')}
           value={loading ? '...' : `${kpis.avgResolutionHours || 0} hrs`}
-          subtext={`Avg resolution cycle from creation`}
+          subtext={t('reporting.kpis.avgCycle', 'Avg resolution cycle from creation')}
           icon={Zap}
           iconBg="rgba(168, 85, 247, 0.15)"
           iconColor="#a855f7"
           accentColor="#a855f7"
-          trend={{ direction: 'neutral', label: 'Efficiency Index' }}
+          trend={{ direction: 'neutral', label: t('reporting.kpis.efficiencyIndex', 'Efficiency Index') }}
         />
       </div>
 
@@ -144,7 +146,7 @@ export default function ExecutiveTab({ data, loading }) {
         <div className="glass-panel" style={{ padding: '14px 18px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '12px', borderLeft: '3px solid #6366f1' }}>
           <Activity size={18} color="#6366f1" />
           <div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Active Open Requests</div>
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('reporting.kpis.activeOpen', 'Active Open Requests')}</div>
             <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary)' }}>{kpis.openRequests || 0}</div>
           </div>
         </div>
@@ -152,7 +154,7 @@ export default function ExecutiveTab({ data, loading }) {
         <div className="glass-panel" style={{ padding: '14px 18px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '12px', borderLeft: '3px solid #ef4444' }}>
           <AlertOctagon size={18} color="#ef4444" />
           <div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Major Incidents</div>
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('reporting.kpis.majorIncidents', 'Major Incidents')}</div>
             <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#ef4444' }}>{kpis.majorIncidents || 0}</div>
           </div>
         </div>
@@ -160,7 +162,7 @@ export default function ExecutiveTab({ data, loading }) {
         <div className="glass-panel" style={{ padding: '14px 18px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '12px', borderLeft: '3px solid #f97316' }}>
           <Clock size={18} color="#f97316" />
           <div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Overdue Tickets</div>
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('reporting.kpis.overdueTickets', 'Overdue Tickets')}</div>
             <div style={{ fontSize: '1.2rem', fontWeight: 800, color: '#f97316' }}>{kpis.overdueRequests || 0}</div>
           </div>
         </div>
@@ -168,7 +170,7 @@ export default function ExecutiveTab({ data, loading }) {
         <div className="glass-panel" style={{ padding: '14px 18px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '12px', borderLeft: '3px solid #eab308' }}>
           <ShieldAlert size={18} color="#eab308" />
           <div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Escalation Count</div>
+            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>{t('reporting.kpis.escalations', 'Escalation Count')}</div>
             <div style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary)' }}>{kpis.totalEscalations || 0}</div>
           </div>
         </div>
@@ -178,14 +180,14 @@ export default function ExecutiveTab({ data, loading }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1.2fr)', gap: '20px' }}>
         <TrendChart
           data={volumeTrend}
-          title="Campus Incident Volume & Resolution Trend"
-          subtitle="Interactive daily trend comparing total incoming requests to resolved work"
+          title={t('reporting.executiveView.trendTitle', 'Campus Incident Volume & Resolution Trend')}
+          subtitle={t('reporting.executiveView.trendSubtitle', 'Interactive daily trend comparing total incoming requests to resolved work')}
           height={270}
         />
 
         <DistributionBarChart
           items={priorityDistribution}
-          title="Volume by Priority Level"
+          title={t('reporting.executiveView.priorityDist', 'Volume by Priority Level')}
           type="priority"
           labelKey="PriorityCode"
           valueKey="Count"
@@ -197,7 +199,7 @@ export default function ExecutiveTab({ data, loading }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '20px' }}>
         <DistributionBarChart
           items={statusDistribution}
-          title="Lifecycle Status Breakdown"
+          title={t('reporting.executiveView.statusDist', 'Lifecycle Status Breakdown')}
           type="status"
           labelKey="StatusCode"
           valueKey="Count"

@@ -8,6 +8,8 @@ import {
   AlertTriangle, Layers, X, RotateCw, TrendingUp
 } from 'lucide-react';
 import issueManagementApi from '../api/issueManagementApi';
+import communicationApi from '../../communication/api/communicationApi';
+import parkApi from '../../business-park/api/parkApi';
 import { usePermissionContext } from '../../role-permission-management/contexts/PermissionContext';
 import { CreateIssueModal } from '../components/CreateIssueModal';
 import { IssueDetailView } from '../components/IssueDetailView';
@@ -19,6 +21,8 @@ export default function EmployeeDashboardPage() {
   const { user } = usePermissionContext();
 
   const [issues, setIssues] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
+  const [parkInfo, setParkInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -53,35 +57,32 @@ export default function EmployeeDashboardPage() {
     ? `${user.FirstName} ${user.LastName || ''}`.trim()
     : (user?.name || user?.Username || 'Employee');
 
-  // Localized announcements for employee view
-  const announcements = [
-    {
-      id: 1,
-      title: t('dashboard.announcement1Title', 'Annual HVAC & Filter Maintenance'),
-      date: t('dashboard.today', 'Today'),
-      tag: t('dashboard.facilityAlert', 'Facility Alert'),
-      tagColor: '#f59e0b',
-      tagBg: 'rgba(245, 158, 11, 0.12)',
-      desc: t('dashboard.announcement1Desc', 'Air conditioning systems in Block B will undergo scheduled maintenance between 14:00 and 16:00.')
-    },
-    {
-      id: 2,
-      title: t('dashboard.announcement2Title', 'New Smart Badge Access System'),
-      date: t('dashboard.twoDaysAgo', '2 days ago'),
-      tag: t('dashboard.securityTag', 'Security & Access'),
-      tagColor: '#0ea5e9',
-      tagBg: 'rgba(14, 165, 233, 0.12)',
-      desc: t('dashboard.announcement2Desc', 'All tenant employees can now tap NFC mobile passes at campus entry turnstiles.')
-    }
-  ];
-
   const currentUserId = user?.UserID || user?.userId;
 
   useEffect(() => {
     if (currentUserId) {
       fetchMyRequests();
     }
+    fetchSidebarContext();
   }, [currentUserId]);
+
+  const fetchSidebarContext = async () => {
+    try {
+      const [annRes, pkRes] = await Promise.all([
+        communicationApi.getAnnouncements().catch(() => ({ data: { data: [] } })),
+        parkApi.getParks().catch(() => ({ data: { data: [] } }))
+      ]);
+      const rawAnn = annRes.data?.data?.announcements || annRes.data?.data || [];
+      setAnnouncements(Array.isArray(rawAnn) ? rawAnn.slice(0, 3) : []);
+
+      const rawParks = pkRes.data?.data?.parks || pkRes.data?.data || [];
+      if (Array.isArray(rawParks) && rawParks.length > 0) {
+        setParkInfo(rawParks[0]);
+      }
+    } catch (err) {
+      console.warn('Failed to load employee dashboard context:', err);
+    }
+  };
 
   const fetchMyRequests = async () => {
     try {
@@ -111,6 +112,7 @@ export default function EmployeeDashboardPage() {
   const underReviewCount = issues.filter(i => (i.StatusCode || '').toUpperCase() === 'APPROVED').length;
   const closedTicketsCount = issues.filter(i => (i.StatusCode || '').toUpperCase() === 'CLOSED').length;
   const resolvedOnlyCount = issues.filter(i => (i.StatusCode || '').toUpperCase() === 'RESOLVED').length;
+  const completionRatePct = totalCount > 0 ? Math.round((resolvedCount / totalCount) * 100) : 0;
 
   // Filtering
   const filteredIssues = issues.filter(issue => {
@@ -234,10 +236,10 @@ export default function EmployeeDashboardPage() {
             )}
           </div>
 
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold" style={{ margin: 0, color: 'var(--color-text-main)', letterSpacing: '-0.3px' }}>
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold" style={{ margin: 0, color: 'var(--color-text)', letterSpacing: '-0.025em' }}>
             {getGreeting()}, <span style={{ color: 'var(--color-primary)' }}>{employeeName}</span>
           </h1>
-          <p style={{ margin: '8px 0 0', color: 'var(--color-text-secondary)', fontSize: '0.92rem', lineHeight: 1.5 }}>
+          <p style={{ margin: '8px 0 0', color: 'var(--color-text-secondary)', fontSize: '0.96rem', lineHeight: 1.6 }}>
             {t('dashboard.employeeSubtitle', 'Submit new service requests, track active tickets in real time, and communicate directly with Business Park technicians.')}
           </p>
         </div>
@@ -658,12 +660,12 @@ export default function EmployeeDashboardPage() {
                 <div style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--color-text-main)' }}>{closedTicketsCount} closed</div>
               </div>
               <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'var(--color-elevated)', border: '1px solid var(--color-border-subtle)' }}>
-                <div style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--color-text-muted)' }}>Avg Turnaround</div>
-                <div style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--color-text-main)' }}>&lt; 24h</div>
+                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-text-muted)' }}>Completion Rate</div>
+                <div style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--color-primary)' }}>{completionRatePct}%</div>
               </div>
               <div style={{ padding: '8px 10px', borderRadius: '8px', background: 'var(--color-elevated)', border: '1px solid var(--color-border-subtle)' }}>
-                <div style={{ fontSize: '0.68rem', fontWeight: 600, color: 'var(--color-text-muted)' }}>Satisfaction</div>
-                <div style={{ fontSize: '0.88rem', fontWeight: 800, color: '#d97706' }}>5.0 ★ Stars</div>
+                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--color-text-muted)' }}>In Pipeline</div>
+                <div style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--color-text)' }}>{openCount + pendingCount} open</div>
               </div>
             </div>
           ) : (
@@ -697,7 +699,7 @@ export default function EmployeeDashboardPage() {
       </div>
 
       {/* ── 4. Main Two-Column Operational Layout ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 340px', gap: '24px' }}>
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-6">
         
         {/* Left Column: My Requests Activity Feed */}
         <div className="enterprise-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
@@ -852,20 +854,20 @@ export default function EmployeeDashboardPage() {
                         )}
                       </div>
 
-                      <h4 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 700, color: 'var(--color-text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--color-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {issue.Title}
                       </h4>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '16px', fontSize: '0.76rem', color: 'var(--color-text-secondary)', flexWrap: 'wrap' }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <Calendar size={13} style={{ color: 'var(--color-text-secondary)' }} />
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '16px', fontSize: '0.82rem', color: 'var(--color-text-secondary)', flexWrap: 'wrap' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                          <Calendar size={14} style={{ color: 'var(--color-text-secondary)' }} />
                           {t('issues.submittedOn', 'Submitted')}: {new Date(issue.CreatedAt || issue.RequestDate || Date.now()).toLocaleDateString()}
                         </span>
 
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <Wrench size={13} style={{ color: issue.AssignedTechnicianName ? '#c084fc' : 'var(--color-text-secondary)' }} />
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                          <Wrench size={14} style={{ color: issue.AssignedTechnicianName ? 'var(--color-primary)' : 'var(--color-text-secondary)' }} />
                           {issue.AssignedTechnicianName ? (
-                            <strong style={{ color: '#c084fc' }}>{issue.AssignedTechnicianName}</strong>
+                            <strong style={{ color: 'var(--color-primary)' }}>{issue.AssignedTechnicianName}</strong>
                           ) : (
                             <span>{t('issues.awaitingDispatch', 'Awaiting dispatch')}</span>
                           )}
@@ -921,69 +923,110 @@ export default function EmployeeDashboardPage() {
           {/* Card 1: Park Facility Announcements */}
           <div className="enterprise-card" style={{ padding: '20px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-              <h3 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-text-main)' }}>
-                <Bell size={16} style={{ color: 'var(--color-warning)' }} /> {t('dashboard.parkAnnouncements', 'Park Announcements')}
+              <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-text)' }}>
+                <Bell size={16} style={{ color: 'var(--color-warning)' }} /> {t('dashboard.parkAnnouncements', 'Announcements')}
               </h3>
+              <button
+                type="button"
+                onClick={() => navigate('/communication/announcements')}
+                style={{ background: 'none', border: 'none', color: 'var(--color-primary)', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+              >
+                {t('common.viewAll', 'View All')} →
+              </button>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {announcements.map(item => (
-                <div
-                  key={item.id}
-                  className="enterprise-interactive-card"
-                  style={{
-                    padding: '12px 14px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'stretch',
-                    gap: '4px',
-                    cursor: 'default'
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
-                    <span style={{ fontSize: '0.68rem', padding: '2px 8px', borderRadius: '4px', background: item.tagBg, color: item.tagColor, fontWeight: 700 }}>
-                      {item.tag}
-                    </span>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--color-text-secondary)' }}>{item.date}</span>
-                  </div>
-                  <h5 style={{ margin: '4px 0 2px', fontSize: '0.86rem', fontWeight: 700, color: 'var(--color-text-main)' }}>{item.title}</h5>
-                  <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--color-text-secondary)', lineHeight: 1.4 }}>
-                    {item.desc}
-                  </p>
-                </div>
-              ))}
-            </div>
+            {announcements.length === 0 ? (
+              <div style={{ padding: '20px 12px', textAlign: 'center', fontSize: '0.84rem', color: 'var(--color-text-muted)', background: 'var(--color-elevated)', borderRadius: '10px', border: '1px solid var(--color-border-subtle)' }}>
+                {t('communication.noAnnouncements', 'No active announcements')}
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {announcements.map(item => {
+                  const priority = (item.Priority || 'NORMAL').toUpperCase();
+                  const isUrgent = priority === 'URGENT' || priority === 'HIGH';
+                  const tagColor = isUrgent ? 'var(--color-warning)' : 'var(--color-info)';
+                  const tagBg = isUrgent ? 'var(--color-warning-bg)' : 'var(--color-info-bg)';
+                  return (
+                    <div
+                      key={item.AnnouncementID || item.id}
+                      onClick={() => navigate('/communication/announcements')}
+                      className="enterprise-interactive-card"
+                      style={{
+                        padding: '12px 14px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'stretch',
+                        gap: '4px'
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px', gap: '8px' }}>
+                        <span style={{ fontSize: '0.75rem', padding: '2px 8px', borderRadius: '6px', background: tagBg, color: tagColor, fontWeight: 700 }}>
+                          {item.Category || priority}
+                        </span>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--color-text-muted)' }}>
+                          {item.CreatedDate ? new Date(item.CreatedDate).toLocaleDateString() : ''}
+                        </span>
+                      </div>
+                      <h5 style={{ margin: '2px 0', fontSize: '0.92rem', fontWeight: 700, color: 'var(--color-text)' }}>{item.Title}</h5>
+                      <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--color-text-secondary)', lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                        {item.Message}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {/* Card 2: Facilities Help Desk Contact */}
+          {/* Card 2: Support & Quick Links */}
           <div className="enterprise-card" style={{ padding: '20px', background: 'var(--color-surface)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-              <div style={{ padding: '8px', borderRadius: '8px', background: 'rgba(37, 99, 235, 0.1)', color: 'var(--color-primary)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
+              <div style={{ padding: '8px', borderRadius: '10px', background: 'var(--color-primary-subtle)', color: 'var(--color-primary)' }}>
                 <PhoneCall size={18} />
               </div>
               <div>
-                <h4 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 800, color: 'var(--color-text-main)' }}>
-                  {t('dashboard.helpDeskHotline', 'Facilities & IT Support Desk')}
+                <h4 style={{ margin: 0, fontSize: '0.96rem', fontWeight: 700, color: 'var(--color-text)' }}>
+                  {parkInfo?.BusinessParkName || t('dashboard.helpDeskHotline', 'Support Desk')}
                 </h4>
-                <div style={{ fontSize: '0.74rem', color: 'var(--color-text-secondary)' }}>
-                  {t('dashboard.campusHelpDesk', 'Central Business Park Concierge')}
+                <div style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>
+                  {parkInfo?.ContactEmail || t('dashboard.campusHelpDesk', 'Service Operations Desk')}
                 </div>
               </div>
             </div>
 
-            <div style={{ fontSize: '0.78rem', color: 'var(--color-text-secondary)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Operating Hours:</span>
-                <strong style={{ color: 'var(--color-text-main)' }}>08:00 - 18:00 EAT</strong>
+            {parkInfo?.ContactPhone && (
+              <div style={{ fontSize: '0.84rem', color: 'var(--color-text-secondary)', display: 'flex', justifyContent: 'space-between', marginBottom: '12px', padding: '8px 10px', borderRadius: '8px', background: 'var(--color-elevated)' }}>
+                <span>Phone:</span>
+                <strong style={{ color: 'var(--color-text)' }}>{parkInfo.ContactPhone}</strong>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Desk Extension:</span>
-                <strong style={{ color: 'var(--color-primary)' }}>Ext. 4001</strong>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Emergency Facilities:</span>
-                <strong style={{ color: 'var(--color-error)' }}>+251 11 000 0000</strong>
-              </div>
+            )}
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => navigate('/communication/discussions')}
+                className="btn btn-secondary btn-sm"
+                style={{ width: '100%', justifyContent: 'space-between', padding: '9px 12px' }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                  <MessageSquare size={15} color="var(--color-primary)" />
+                  {t('nav.discussions', 'Request Discussions')}
+                </span>
+                <ChevronRight size={14} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigate('/notifications/inbox')}
+                className="btn btn-secondary btn-sm"
+                style={{ width: '100%', justifyContent: 'space-between', padding: '9px 12px' }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                  <Bell size={15} color="var(--color-warning)" />
+                  {t('nav.inbox', 'Inbox & Alerts')}
+                </span>
+                <ChevronRight size={14} />
+              </button>
             </div>
           </div>
 

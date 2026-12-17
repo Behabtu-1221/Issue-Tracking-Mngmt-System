@@ -31,19 +31,19 @@ export const FormField = ({
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '6px',
-            fontSize: '0.78rem',
-            color: 'var(--text-primary)',
-            fontWeight: 700,
-            textTransform: 'uppercase',
-            letterSpacing: '0.5px',
+            gap: '7px',
+            fontSize: '0.875rem',
+            lineHeight: 1.4,
+            color: 'var(--color-text)',
+            fontWeight: 600,
+            letterSpacing: '0.01em',
             ...labelStyle
           }}
         >
           {Icon && (
             <Icon
-              size={14}
-              color="var(--accent-primary, #a855f7)"
+              size={15}
+              color="var(--color-primary)"
               style={{ flexShrink: 0 }}
             />
           )}
@@ -75,25 +75,25 @@ export const FormField = ({
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
-            color: 'var(--color-danger, #ef4444)',
-            fontSize: '0.76rem',
+            color: 'var(--color-danger, #dc2626)',
+            fontSize: '0.8125rem',
             fontWeight: 600,
-            marginTop: '2px',
-            lineHeight: 1.3,
+            marginTop: '3px',
+            lineHeight: 1.4,
             paddingLeft: '2px'
           }}
         >
-          <AlertCircle size={13} style={{ flexShrink: 0 }} />
+          <AlertCircle size={14} style={{ flexShrink: 0 }} />
           <span>{error}</span>
         </div>
       ) : helper ? (
         <span
           style={{
-            fontSize: '0.74rem',
-            color: 'var(--text-muted, #94a3b8)',
-            marginTop: '2px',
+            fontSize: '0.8125rem',
+            color: 'var(--color-text-muted)',
+            marginTop: '3px',
             paddingLeft: '2px',
-            lineHeight: 1.3
+            lineHeight: 1.45
           }}
         >
           {helper}

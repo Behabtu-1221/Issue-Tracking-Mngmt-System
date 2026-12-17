@@ -1384,12 +1384,12 @@ export default function AdminDashboardPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-6">
           {/* ── KPI 1: Open Requests (Active Workload) ── */}
-          <div className="flip-card-3d-wrapper ops-tone-blue interactive-lift rounded-[20px] h-[490px] min-h-[490px]">
+          <div className="flip-card-3d-wrapper ops-tone-blue interactive-lift rounded-[20px] h-[580px] min-h-[580px]">
             <div className={`flip-card-3d-inner rounded-[20px] ${flippedKpi.workload ? 'flipped' : ''}`}>
               {/* FRONT */}
               <div
-                className="flip-card-3d-front rounded-[20px] border border-slate-200/90 dark:border-slate-800/90 border-t-4 border-t-blue-500 bg-white dark:bg-[#0b1727] p-6 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between cursor-pointer overflow-hidden group h-full"
-                style={{ padding: '24px', boxSizing: 'border-box' }}
+                className="flip-card-3d-front rounded-[20px] border border-slate-200/90 dark:border-slate-800/90 border-t-4 border-t-blue-500 bg-white dark:bg-[#0b1727] p-5 sm:p-6 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between cursor-pointer overflow-hidden group h-full"
+                style={{ padding: '20px 22px 22px 22px', boxSizing: 'border-box' }}
                 onClick={() => toggleKpi('workload')}
               >
                 <div className="flex flex-col flex-1 min-h-0">
@@ -1496,8 +1496,8 @@ export default function AdminDashboardPage() {
 
               {/* BACK */}
               <div
-                className="flip-card-3d-back rounded-[20px] border border-blue-300/80 dark:border-blue-700/80 border-t-4 border-t-blue-500 bg-white dark:bg-[#0b1727] p-6 shadow-xl flex flex-col justify-between overflow-hidden h-full"
-                style={{ padding: '24px', boxSizing: 'border-box' }}
+                className="flip-card-3d-back rounded-[20px] border border-blue-300/80 dark:border-blue-700/80 border-t-4 border-t-blue-500 bg-white dark:bg-[#0b1727] p-5 sm:p-6 shadow-xl flex flex-col justify-between overflow-hidden h-full"
+                style={{ padding: '20px 22px', boxSizing: 'border-box' }}
               >
                 <div className="flex flex-col flex-1 min-h-0">
                   {/* Back Top Header */}
@@ -1587,12 +1587,12 @@ export default function AdminDashboardPage() {
           </div>
 
           {/* ── KPI 2: SLA Target Compliance ── */}
-          <div className="flip-card-3d-wrapper ops-tone-emerald interactive-lift rounded-[20px] h-[490px] min-h-[490px]">
+          <div className="flip-card-3d-wrapper ops-tone-emerald interactive-lift rounded-[20px] h-[580px] min-h-[580px]">
             <div className={`flip-card-3d-inner rounded-[20px] ${flippedKpi.sla ? 'flipped' : ''}`}>
               {/* FRONT */}
               <div
-                className="flip-card-3d-front rounded-[20px] border border-slate-200/90 dark:border-slate-800/90 border-t-4 border-t-emerald-500 bg-white dark:bg-[#0b1727] p-6 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between cursor-pointer overflow-hidden group h-full"
-                style={{ padding: '24px', boxSizing: 'border-box' }}
+                className="flip-card-3d-front rounded-[20px] border border-slate-200/90 dark:border-slate-800/90 border-t-4 border-t-emerald-500 bg-white dark:bg-[#0b1727] p-5 sm:p-6 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between cursor-pointer overflow-hidden group h-full"
+                style={{ padding: '20px 22px 22px 22px', boxSizing: 'border-box' }}
                 onClick={() => toggleKpi('sla')}
               >
                 <div className="flex flex-col flex-1 min-h-0">
@@ -1703,8 +1703,8 @@ export default function AdminDashboardPage() {
 
               {/* BACK */}
               <div
-                className="flip-card-3d-back rounded-[20px] border border-emerald-300/80 dark:border-emerald-700/80 border-t-4 border-t-emerald-500 bg-white dark:bg-[#0b1727] p-6 shadow-xl flex flex-col justify-between overflow-hidden h-full"
-                style={{ padding: '24px', boxSizing: 'border-box' }}
+                className="flip-card-3d-back rounded-[20px] border border-emerald-300/80 dark:border-emerald-700/80 border-t-4 border-t-emerald-500 bg-white dark:bg-[#0b1727] p-5 sm:p-6 shadow-xl flex flex-col justify-between overflow-hidden h-full"
+                style={{ padding: '20px 22px', boxSizing: 'border-box' }}
               >
                 <div className="flex flex-col flex-1 min-h-0">
                   {/* Back Top Header */}
@@ -1760,12 +1760,12 @@ export default function AdminDashboardPage() {
           </div>
 
           {/* ── KPI 3: Pending Approvals (Gatekeeper Pipeline) ── */}
-          <div className="flip-card-3d-wrapper ops-tone-amber interactive-lift rounded-[20px] h-[490px] min-h-[490px]">
+          <div className="flip-card-3d-wrapper ops-tone-amber interactive-lift rounded-[20px] h-[580px] min-h-[580px]">
             <div className={`flip-card-3d-inner rounded-[20px] ${flippedKpi.approvals ? 'flipped' : ''}`}>
               {/* FRONT */}
               <div
-                className="flip-card-3d-front rounded-[20px] border border-slate-200/90 dark:border-slate-800/90 border-t-4 border-t-amber-500 bg-white dark:bg-[#0b1727] p-6 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between cursor-pointer overflow-hidden group h-full"
-                style={{ padding: '24px', boxSizing: 'border-box' }}
+                className="flip-card-3d-front rounded-[20px] border border-slate-200/90 dark:border-slate-800/90 border-t-4 border-t-amber-500 bg-white dark:bg-[#0b1727] p-5 sm:p-6 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between cursor-pointer overflow-hidden group h-full"
+                style={{ padding: '20px 22px 22px 22px', boxSizing: 'border-box' }}
                 onClick={() => toggleKpi('approvals')}
               >
                 <div className="flex flex-col flex-1 min-h-0">
@@ -1880,8 +1880,8 @@ export default function AdminDashboardPage() {
 
               {/* BACK */}
               <div
-                className="flip-card-3d-back rounded-[20px] border border-amber-300/80 dark:border-amber-700/80 border-t-4 border-t-amber-500 bg-white dark:bg-[#0b1727] p-6 shadow-xl flex flex-col justify-between overflow-hidden h-full"
-                style={{ padding: '24px', boxSizing: 'border-box' }}
+                className="flip-card-3d-back rounded-[20px] border border-amber-300/80 dark:border-amber-700/80 border-t-4 border-t-amber-500 bg-white dark:bg-[#0b1727] p-5 sm:p-6 shadow-xl flex flex-col justify-between overflow-hidden h-full"
+                style={{ padding: '20px 22px', boxSizing: 'border-box' }}
               >
                 <div className="flex flex-col flex-1 min-h-0">
                   {/* Back Top Header */}
@@ -1937,12 +1937,12 @@ export default function AdminDashboardPage() {
           </div>
 
           {/* ── KPI 4: Awaiting Field Dispatch (Workforce Readiness) ── */}
-          <div className="flip-card-3d-wrapper ops-tone-indigo interactive-lift rounded-[20px] h-[490px] min-h-[490px]">
+          <div className="flip-card-3d-wrapper ops-tone-indigo interactive-lift rounded-[20px] h-[580px] min-h-[580px]">
             <div className={`flip-card-3d-inner rounded-[20px] ${flippedKpi.dispatch ? 'flipped' : ''}`}>
               {/* FRONT */}
               <div
-                className="flip-card-3d-front rounded-[20px] border border-slate-200/90 dark:border-slate-800/90 border-t-4 border-t-indigo-500 bg-white dark:bg-[#0b1727] p-6 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between cursor-pointer overflow-hidden group h-full"
-                style={{ padding: '24px', boxSizing: 'border-box' }}
+                className="flip-card-3d-front rounded-[20px] border border-slate-200/90 dark:border-slate-800/90 border-t-4 border-t-indigo-500 bg-white dark:bg-[#0b1727] p-5 sm:p-6 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between cursor-pointer overflow-hidden group h-full"
+                style={{ padding: '20px 22px 22px 22px', boxSizing: 'border-box' }}
                 onClick={() => toggleKpi('dispatch')}
               >
                 <div className="flex flex-col flex-1 min-h-0">
@@ -2053,8 +2053,8 @@ export default function AdminDashboardPage() {
 
               {/* BACK */}
               <div
-                className="flip-card-3d-back rounded-[20px] border border-indigo-300/80 dark:border-indigo-700/80 border-t-4 border-t-indigo-500 bg-white dark:bg-[#0b1727] p-6 shadow-xl flex flex-col justify-between overflow-hidden h-full"
-                style={{ padding: '24px', boxSizing: 'border-box' }}
+                className="flip-card-3d-back rounded-[20px] border border-indigo-300/80 dark:border-indigo-700/80 border-t-4 border-t-indigo-500 bg-white dark:bg-[#0b1727] p-5 sm:p-6 shadow-xl flex flex-col justify-between overflow-hidden h-full"
+                style={{ padding: '20px 22px', boxSizing: 'border-box' }}
               >
                 <div className="flex flex-col flex-1 min-h-0">
                   {/* Back Top Header */}

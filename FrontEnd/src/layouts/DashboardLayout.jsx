@@ -402,7 +402,8 @@ export default function DashboardLayout({ children, activeMenu = 'parks', onNavi
     icon: BookOpen,
     permission: 'Service.Read',
     children: [
-      { id: 'services/directory', tabId: 'directory', label: 'Service Directory', icon: Layers, permission: 'Service.Read' }
+      { id: 'services/directory', tabId: 'directory', label: 'Service Directory', icon: Layers, permission: 'Service.Read' },
+      { id: 'services/categories', tabId: 'categories', label: 'Service Categories', icon: FolderKanban, permission: 'Service.Read' }
     ]
   };
 
@@ -529,16 +530,6 @@ export default function DashboardLayout({ children, activeMenu = 'parks', onNavi
     },
     employeeServiceCatalogItem,
     standardCommunicationMenuItem,
-    {
-      id: 'reports',
-      label: 'Reports & SLA',
-      icon: BarChart2,
-      children: [
-        { id: 'reports/dashboard', tabId: 'dashboard', label: 'Control Center', icon: BarChart2 },
-        { id: 'reports/requests', tabId: 'requests', label: 'Requests Analytics', icon: ListChecks },
-        { id: 'reports/sla', tabId: 'sla', label: 'SLA Performance', icon: Clock }
-      ]
-    },
     userNotificationMenuItem,
     { id: 'profile', label: 'Profile', icon: UserCircle }
   ];

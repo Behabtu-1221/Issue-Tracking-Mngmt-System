@@ -7,6 +7,7 @@ import {
 import { useTranslation } from '../../../i18n/LanguageContext';
 import serviceCatalogApi from '../api/serviceCatalogApi';
 import ServicesTab from '../components/ServicesTab';
+import { SelectDropdown } from '../../../components/common/SelectDropdown';
 import { usePermissionContext } from '../../role-permission-management/contexts/PermissionContext';
 
 export default function ServiceDirectoryPage() {
@@ -17,13 +18,29 @@ export default function ServiceDirectoryPage() {
   const { user, isParkAdmin, isCompanyAdmin, hasPermission } = usePermissionContext();
 
   const roleCode = (user?.userTypeCode || user?.UserTypeCode || (user?.roles && user?.roles[0]?.RoleCode) || '').toUpperCase();
-  const isEmployeeRole = roleCode === 'EMPLOYEE' || (!isParkAdmin && !isCompanyAdmin && !hasPermission('Service.Create'));
+  const isTenantOrRequester = Boolean(
+    isCompanyAdmin ||
+    user?.TenantID != null ||
+    user?.tenantId != null ||
+    ['EMPLOYEE', 'TECHNICIAN', 'PARK_TECHNICIAN', 'TENANT_REPRESENTATIVE', 'TENANT_ADMIN', 'COMPANY_ADMIN'].includes(roleCode)
+  );
+  const canManageCatalog = !isTenantOrRequester && (
+    isParkAdmin ||
+    hasPermission('Service.Create') ||
+    hasPermission('Service.Update') ||
+    hasPermission('Service.Delete')
+  );
+  const isCatalogConsumer = !canManageCatalog;
 
   const [categories, setCategories] = useState([]);
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(categoryParam || 'ALL');
+
+  useEffect(() => {
+    setSelectedCategory(categoryParam || 'ALL');
+  }, [categoryParam]);
 
   useEffect(() => {
     fetchCatalog();
@@ -64,8 +81,8 @@ export default function ServiceDirectoryPage() {
     return true;
   });
 
-  // Admin View fallback if user has management permissions
-  if (!isEmployeeRole) {
+  // Admin View fallback only if user has Park/Catalog management permissions (never Tenant Representative)
+  if (!isCatalogConsumer) {
     return (
       <div>
         <div style={{ marginBottom: '24px' }}>
@@ -81,147 +98,151 @@ export default function ServiceDirectoryPage() {
     );
   }
 
-  // Employee Browse Services Portal
+  // Active categories visible to Tenant Representative & Employee (read-only)
+  const visibleCategories = categories.filter(c => Number(c.IsActive) !== 0);
+
+  // Consumer Browse & Request Services Portal (Employee & Tenant Representative)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       {/* Header Banner */}
-      <div className="glass-panel" style={{
-        padding: '24px 28px',
-        background: 'linear-gradient(135deg, rgba(37, 99, 235, 0.12) 0%, rgba(124, 58, 237, 0.08) 100%)',
-        borderRadius: '16px',
-        border: '1px solid rgba(37, 99, 235, 0.2)',
+      <div className="req-studio-hero" style={{
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
         flexWrap: 'wrap',
         gap: '16px'
       }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-            <span style={{ padding: '3px 10px', borderRadius: '12px', background: 'rgba(37,99,235,0.2)', color: '#60a5fa', fontSize: '0.75rem', fontWeight: 700 }}>
-              {t('catalog.serviceOffering', 'Business Park Service Catalog')}
-            </span>
-          </div>
-          <h1 style={{ fontSize: '1.8rem', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
-            {t('catalog.browseServices', 'Browse Available Services')}
+        <div style={{ position: 'relative', zIndex: 1 }}>
+          <h1 style={{ fontFamily: "'Outfit', 'Inter', 'Noto Sans Ethiopic', sans-serif", fontSize: 'clamp(1.65rem, 2.8vw, 2.1rem)', fontWeight: 800, margin: 0, color: 'var(--color-text)' }}>
+            {t('catalog.browseServices', 'Service Catalog')}
           </h1>
-          <p style={{ margin: '6px 0 0', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-            {t('catalog.browseServicesSubtitle', 'Explore tenant facilities, IT infrastructure, maintenance, and administrative service offerings.')}
+          <p style={{ margin: '6px 0 0', color: 'var(--color-text-secondary)', fontSize: '0.9375rem', lineHeight: 1.55 }}>
+            {t('catalog.browseServicesSubtitle', 'Browse service categories and select a service below to submit a request.')}
           </p>
         </div>
 
         <button
-          onClick={() => navigate('/issues/create')}
+          onClick={() => navigate(selectedCategory !== 'ALL' ? `/issues/create?categoryId=${selectedCategory}` : '/issues/create')}
+          className="btn btn-primary"
           style={{
-            padding: '10px 20px',
-            borderRadius: '10px',
-            background: 'var(--accent-gradient)',
-            color: '#ffffff',
-            border: 'none',
+            position: 'relative', zIndex: 1,
+            padding: '11px 22px',
+            borderRadius: '12px',
             fontWeight: 700,
             fontSize: '0.9rem',
-            cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
-            boxShadow: '0 4px 14px rgba(37, 99, 235, 0.35)'
+            boxShadow: '0 4px 14px rgba(37, 99, 235, 0.3)'
           }}
         >
-          <Plus size={18} /> {t('catalog.generalRequest', 'General Request')}
+          <Plus size={18} /> {t('catalog.generalRequest', 'New Service Request')}
         </button>
       </div>
 
-      {/* Filter & Search Controls */}
-      <div className="glass-panel" style={{ padding: '18px 22px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
-        
-        {/* Category Filter Chips */}
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button
-            onClick={() => setSelectedCategory('ALL')}
-            style={{
-              padding: '6px 14px',
-              borderRadius: '16px',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              border: 'none',
-              cursor: 'pointer',
-              background: selectedCategory === 'ALL' ? 'var(--accent-gradient)' : 'var(--bg-tertiary)',
-              color: selectedCategory === 'ALL' ? '#ffffff' : 'var(--text-secondary)',
-              transition: 'all 0.2s'
-            }}
-          >
-            {t('catalog.allServices', 'All Services')} ({services.length})
-          </button>
+      {/* Filter & Search Controls + Read-Only Category Chips */}
+      <div className="req-composer-card" style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', flex: 1 }}>
+            <div style={{ minWidth: '240px', maxWidth: '320px', flex: '1 1 240px' }}>
+              <SelectDropdown
+                value={selectedCategory}
+                onChange={setSelectedCategory}
+                options={[
+                  { value: 'ALL', label: `${t('catalog.allServices', 'All Services')} (${services.length})` },
+                  ...visibleCategories.map(c => ({
+                    value: String(c.ServiceCategoryID),
+                    label: c.CategoryName,
+                    badge: c.CategoryCode
+                  }))
+                ]}
+                placeholder={t('catalog.allServices', 'All Services')}
+              />
+            </div>
 
-          {categories.map(c => (
-            <button
-              key={c.ServiceCategoryID}
-              onClick={() => setSelectedCategory(String(c.ServiceCategoryID))}
-              style={{
-                padding: '6px 14px',
-                borderRadius: '16px',
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                border: 'none',
-                cursor: 'pointer',
-                background: String(selectedCategory) === String(c.ServiceCategoryID) ? 'var(--accent-gradient)' : 'var(--bg-tertiary)',
-                color: String(selectedCategory) === String(c.ServiceCategoryID) ? '#ffffff' : 'var(--text-secondary)',
-                transition: 'all 0.2s'
-              }}
-            >
-              {c.CategoryName}
-            </button>
-          ))}
-        </div>
-
-        {/* Search & Refresh */}
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-          <div style={{ position: 'relative' }}>
-            <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-            <input
-              type="text"
-              placeholder={t('catalog.searchCatalog', 'Search catalog services...')}
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              style={{
-                padding: '8px 14px 8px 36px',
-                borderRadius: '8px',
-                border: '1px solid var(--glass-border)',
-                background: 'var(--bg-tertiary)',
-                color: 'var(--text-primary)',
-                fontSize: '0.85rem',
-                width: '240px'
-              }}
-            />
+            <div style={{ position: 'relative', flex: '1 1 240px', maxWidth: '320px' }}>
+              <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', zIndex: 1, pointerEvents: 'none' }} />
+              <input
+                type="text"
+                placeholder={t('catalog.searchCatalog', 'Search catalog services...')}
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                className="search-input enterprise-input"
+              />
+            </div>
           </div>
 
           <button
             onClick={fetchCatalog}
-            style={{
-              padding: '8px',
-              borderRadius: '8px',
-              border: '1px solid var(--glass-border)',
-              background: 'var(--bg-tertiary)',
-              color: 'var(--text-secondary)',
-              cursor: 'pointer'
-            }}
+            className="btn btn-secondary btn-sm"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             title={t('catalog.refreshBtn', 'Refresh Catalog')}
           >
-            <RefreshCw size={16} />
+            <RefreshCw size={15} />
+            <span>{t('common.refresh', 'Refresh')}</span>
           </button>
         </div>
 
+        {/* Read-only Service Category Chips for quick category browsing */}
+        {visibleCategories.length > 0 && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', paddingTop: '6px', borderTop: '1px solid var(--color-border-subtle)' }}>
+            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginRight: '4px' }}>
+              {t('catalog.tabs.categories', 'Categories')}:
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('ALL')}
+              style={{
+                padding: '5px 12px',
+                borderRadius: '999px',
+                fontSize: '0.8125rem',
+                fontWeight: selectedCategory === 'ALL' ? 600 : 500,
+                background: selectedCategory === 'ALL' ? 'var(--color-primary)' : 'var(--color-elevated)',
+                color: selectedCategory === 'ALL' ? '#ffffff' : 'var(--color-text-secondary)',
+                border: `1px solid ${selectedCategory === 'ALL' ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                cursor: 'pointer',
+                transition: 'all 0.15s ease'
+              }}
+            >
+              {t('catalog.allServices', 'All')} ({services.length})
+            </button>
+            {visibleCategories.map(cat => {
+              const isSelected = String(selectedCategory) === String(cat.ServiceCategoryID);
+              const catCount = services.filter(s => String(s.ServiceCategoryID) === String(cat.ServiceCategoryID)).length;
+              return (
+                <button
+                  type="button"
+                  key={cat.ServiceCategoryID}
+                  onClick={() => setSelectedCategory(String(cat.ServiceCategoryID))}
+                  style={{
+                    padding: '5px 12px',
+                    borderRadius: '999px',
+                    fontSize: '0.8125rem',
+                    fontWeight: isSelected ? 600 : 500,
+                    background: isSelected ? 'var(--color-primary)' : 'var(--color-elevated)',
+                    color: isSelected ? '#ffffff' : 'var(--color-text-secondary)',
+                    border: `1px solid ${isSelected ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  {cat.CategoryName} ({catCount})
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Services Grid Cards */}
       {loading ? (
-        <div style={{ padding: '60px', textAlign: 'center', color: 'var(--text-muted)' }}>
+        <div style={{ padding: '60px', textAlign: 'center', color: 'var(--color-text-muted)' }}>
           {t('catalog.loadingCatalog', 'Loading service catalog offerings...')}
         </div>
       ) : filteredServices.length === 0 ? (
-        <div className="glass-panel" style={{ padding: '48px', textAlign: 'center', color: 'var(--text-muted)' }}>
-          <Layers size={40} style={{ color: 'var(--accent-primary)', marginBottom: '12px' }} />
-          <h4 style={{ margin: '0 0 4px', fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+        <div className="req-composer-card" style={{ padding: '48px', textAlign: 'center', color: 'var(--color-text-muted)' }}>
+          <Layers size={40} style={{ color: 'var(--color-primary)', margin: '0 auto 12px' }} />
+          <h4 style={{ margin: '0 0 4px', fontSize: '1.05rem', fontWeight: 700, color: 'var(--color-text)' }}>
             {t('catalog.noServicesFound', 'No services found')}
           </h4>
           <p style={{ margin: 0, fontSize: '0.85rem' }}>
@@ -229,86 +250,85 @@ export default function ServiceDirectoryPage() {
           </p>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '20px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '20px' }}>
           {filteredServices.map(svc => (
             <div
               key={svc.ServiceID}
-              className="glass-panel"
+              className="req-composer-card"
               style={{
                 padding: '22px',
-                borderRadius: '16px',
+                borderRadius: '18px',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
                 gap: '16px',
-                transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+                transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)'
               }}
               onMouseEnter={e => {
-                e.currentTarget.style.borderColor = 'var(--accent-primary)';
+                e.currentTarget.style.borderColor = 'var(--color-primary)';
                 e.currentTarget.style.transform = 'translateY(-4px)';
-                e.currentTarget.style.boxShadow = '0 12px 24px -6px rgba(37,99,235,0.2)';
+                e.currentTarget.style.boxShadow = '0 14px 28px -8px rgba(37,99,235,0.2)';
               }}
               onMouseLeave={e => {
-                e.currentTarget.style.borderColor = 'var(--glass-border)';
+                e.currentTarget.style.borderColor = 'var(--color-border)';
                 e.currentTarget.style.transform = 'translateY(0)';
-                e.currentTarget.style.boxShadow = 'none';
+                e.currentTarget.style.boxShadow = 'var(--shadow-sm)';
               }}
             >
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
                   <span style={{
-                    padding: '3px 10px',
-                    borderRadius: '12px',
-                    fontSize: '0.72rem',
+                    padding: '4px 11px',
+                    borderRadius: '999px',
+                    fontSize: '0.76rem',
                     fontWeight: 700,
-                    background: 'rgba(37,99,235,0.15)',
-                    color: '#60a5fa',
-                    border: '1px solid rgba(37,99,235,0.25)'
+                    background: 'var(--color-primary-subtle)',
+                    color: 'var(--color-primary)',
+                    border: '1px solid var(--color-primary-border)'
                   }}>
                     {svc.CategoryName || t('catalog.directory.generalService', 'General Service')}
                   </span>
-                  <span style={{ fontSize: '0.72rem', fontFamily: 'monospace', color: 'var(--text-muted)' }}>
+                  <span style={{ fontSize: '0.78rem', fontFamily: "'Fira Code', monospace", fontWeight: 600, color: 'var(--color-text-secondary)' }}>
                     {svc.ServiceCode}
                   </span>
                 </div>
 
-                <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                <h3 style={{ margin: '0 0 8px', fontSize: '1.1rem', fontWeight: 700, color: 'var(--color-text)', lineHeight: 1.35 }}>
                   {svc.ServiceName}
                 </h3>
 
-                <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)', lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--color-text-secondary)', lineHeight: 1.55, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                   {svc.Description || t('catalog.directory.defaultDesc', 'Standard tenant service offering across campus facilities.')}
                 </p>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', borderTop: '1px solid var(--glass-border)', paddingTop: '14px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem' }}>
-                  <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Clock size={14} color="#facc15" /> {t('catalog.directory.slaTarget', 'SLA Target:')}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', borderTop: '1px solid var(--color-border-subtle)', paddingTop: '14px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.84rem', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{ color: 'var(--color-text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 600 }}>
+                    <Clock size={14} color="var(--color-warning)" /> {t('catalog.directory.slaTarget', 'SLA Target:')}
                   </span>
-                  <span style={{ fontWeight: 700, color: '#facc15' }}>
+                  <span style={{
+                    fontWeight: 700, color: 'var(--color-warning)',
+                    padding: '3px 10px', borderRadius: '999px', fontSize: '0.78rem',
+                    background: 'var(--color-warning-bg)', border: '1px solid var(--color-warning-border)'
+                  }}>
                     {t('catalog.directory.slaHours', `${svc.SLATargetHours || 24} hours`, { hours: svc.SLATargetHours || 24 })}
                   </span>
                 </div>
 
                 <button
                   onClick={() => navigate(`/issues/create?serviceId=${svc.ServiceID}`)}
+                  className="btn btn-primary"
                   style={{
                     width: '100%',
                     padding: '10px 16px',
-                    borderRadius: '10px',
-                    background: 'var(--accent-gradient)',
-                    color: '#ffffff',
-                    border: 'none',
-                    fontWeight: 700,
+                    borderRadius: '11px',
+                    fontWeight: 800,
                     fontSize: '0.85rem',
-                    cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: '6px',
-                    boxShadow: '0 4px 12px rgba(37,99,235,0.25)',
-                    transition: 'opacity 0.2s'
+                    gap: '6px'
                   }}
                 >
                   {t('catalog.requestThisService', 'Request This Service')} <ArrowRight size={15} />

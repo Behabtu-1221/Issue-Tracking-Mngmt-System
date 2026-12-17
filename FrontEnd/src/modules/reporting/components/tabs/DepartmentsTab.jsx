@@ -1,14 +1,16 @@
 import React from 'react';
 import { Network, Users, CheckCircle2, Clock, ShieldAlert } from 'lucide-react';
+import { useTranslation } from '../../../../i18n';
 import ReportDataTable from '../ReportDataTable';
 
 export default function DepartmentsTab({ data, loading, filters }) {
+  const { t } = useTranslation();
   const departments = Array.isArray(data) ? data : [];
 
   const columns = [
     {
       key: 'DepartmentName',
-      label: 'Department',
+      label: t('reporting.departments.department', 'Department'),
       sortable: true,
       render: (val, row) => (
         <div>
@@ -17,11 +19,11 @@ export default function DepartmentsTab({ data, loading, filters }) {
         </div>
       )
     },
-    { key: 'OrganizationUnitName', label: 'Org Unit / Division', sortable: true },
-    { key: 'TotalAssignedRequests', label: 'Total Volume', sortable: true },
+    { key: 'OrganizationUnitName', label: t('reporting.departments.orgUnit', 'Org Unit / Division'), sortable: true },
+    { key: 'TotalAssignedRequests', label: t('reporting.departments.totalVolume', 'Total Volume'), sortable: true },
     {
       key: 'ActiveWorkload',
-      label: 'Active Open',
+      label: t('reporting.departments.activeOpen', 'Active Open'),
       sortable: true,
       render: (val) => (
         <span style={{ padding: '2px 8px', borderRadius: '10px', fontSize: '0.75rem', fontWeight: 800, background: val > 5 ? 'rgba(239, 68, 68, 0.15)' : 'rgba(14, 165, 233, 0.15)', color: val > 5 ? '#ef4444' : '#0ea5e9' }}>
@@ -31,13 +33,13 @@ export default function DepartmentsTab({ data, loading, filters }) {
     },
     {
       key: 'ResolvedRequests',
-      label: 'Resolved',
+      label: t('reporting.departments.resolved', 'Resolved'),
       sortable: true,
       render: (val) => <span style={{ color: '#10b981', fontWeight: 700 }}>{val || 0}</span>
     },
     {
       key: 'CompletionRatePct',
-      label: 'Completion Rate',
+      label: t('reporting.departments.completionRate', 'Completion Rate'),
       sortable: true,
       render: (val) => (
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -50,13 +52,13 @@ export default function DepartmentsTab({ data, loading, filters }) {
     },
     {
       key: 'AvgResolutionHours',
-      label: 'Avg Turnaround',
+      label: t('reporting.departments.avgTurnaround', 'Avg Turnaround'),
       sortable: true,
       render: (val) => `${val || 0} hrs`
     },
     {
       key: 'SLABreaches',
-      label: 'SLA Breaches',
+      label: t('reporting.departments.slaBreaches', 'SLA Breaches'),
       sortable: true,
       render: (val) => (
         <span style={{ fontWeight: 700, color: val > 0 ? '#ef4444' : 'var(--text-muted)' }}>
@@ -64,13 +66,13 @@ export default function DepartmentsTab({ data, loading, filters }) {
         </span>
       )
     },
-    { key: 'TotalTeamsCount', label: 'Teams Count', sortable: true }
+    { key: 'TotalTeamsCount', label: t('reporting.workload.totalMembers', 'Teams Count'), sortable: true }
   ];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <ReportDataTable
-        title="Department Operational Efficiency & Capacity"
+        title={t('reporting.tabs.departments', 'Department Operational Efficiency & Capacity')}
         columns={columns}
         data={departments}
         reportType="DEPARTMENT_ANALYTICS"

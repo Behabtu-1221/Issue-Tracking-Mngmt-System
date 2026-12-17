@@ -67,7 +67,7 @@ export default function FacilityZonesTab() {
       if (parkList.length > 0) {
         setFormData(prev => ({
           ...prev,
-          BusinessParkID: prev.BusinessParkID || parkList[0]?.BusinessParkID || ''
+          BusinessParkID: prev.BusinessParkID || parkList[0]?.BusinessParkID || 1
         }));
       }
     } catch (err) {
@@ -88,10 +88,13 @@ export default function FacilityZonesTab() {
     setFormError('');
     setFieldErrors({});
 
-    const validation = parkSchemas.zoneForm({
+    const parkId = formData.BusinessParkID || parks[0]?.BusinessParkID || 1;
+    const validator = parkSchemas.facilityZoneForm || parkSchemas.zoneForm;
+    const validation = validator({
       FacilityZoneName: formData.FacilityZoneName,
       FacilityZoneCode: formData.FacilityZoneCode,
-      ParkID: formData.BusinessParkID,
+      ParkID: parkId,
+      BusinessParkID: parkId,
       ZoneType: formData.ZoneType,
       CapacityLimit: formData.CapacityLimit,
       Description: formData.Description
@@ -110,8 +113,8 @@ export default function FacilityZonesTab() {
         ...formData,
         FacilityZoneName: validation.sanitized.FacilityZoneName,
         FacilityZoneCode: validation.sanitized.FacilityZoneCode,
-        BusinessParkID: validation.sanitized.ParkID,
-        ZoneType: validation.sanitized.ZoneType,
+        BusinessParkID: Number(validation.sanitized.ParkID || validation.sanitized.BusinessParkID || parkId),
+        ZoneType: validation.sanitized.ZoneType || formData.ZoneType || 'GREEN_ZONE',
         CapacityLimit: validation.sanitized.CapacityLimit,
         Description: validation.sanitized.Description
       };
@@ -167,12 +170,12 @@ export default function FacilityZonesTab() {
     setFormError('');
     setFieldErrors({});
     setFormData({
-      BusinessParkID: z.BusinessParkID,
+      BusinessParkID: z.BusinessParkID || parks[0]?.BusinessParkID || 1,
       FacilityZoneCode: z.FacilityZoneCode,
       FacilityZoneName: z.FacilityZoneName,
-      ZoneType: z.ZoneType,
+      ZoneType: z.ZoneType || 'GREEN_ZONE',
       Description: z.Description || '',
-      CapacityLimit: z.CapacityLimit || ''
+      CapacityLimit: z.CapacityLimit !== null && z.CapacityLimit !== undefined ? z.CapacityLimit : ''
     });
     setShowCreateModal(true);
   };
@@ -181,7 +184,7 @@ export default function FacilityZonesTab() {
     setFormError('');
     setFieldErrors({});
     setFormData({
-      BusinessParkID: parks[0]?.BusinessParkID || '',
+      BusinessParkID: parks[0]?.BusinessParkID || 1,
       FacilityZoneCode: '',
       FacilityZoneName: '',
       ZoneType: 'GREEN_ZONE',
@@ -422,17 +425,41 @@ export default function FacilityZonesTab() {
                 )}
                 <div>
                   <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>{t('businessPark.businessPark')}</label>
-                  <div style={{
-                    width: '100%', padding: '10px 14px', borderRadius: '8px',
-                    background: 'rgba(99, 102, 241, 0.08)',
-                    border: '1px solid rgba(99, 102, 241, 0.25)',
-                    color: 'var(--text-primary)', fontSize: '0.88rem',
-                    fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px'
-                  }}>
-                    🏢 {parks.length > 0 ? `${parks[0].BusinessParkName} (${parks[0].BusinessParkCode})` : 'Ethiopian IT Park'}
-                  </div>
+                  {parks.length > 1 ? (
+                    <select
+                      value={formData.BusinessParkID || parks[0]?.BusinessParkID || 1}
+                      onChange={(e) => handleFieldChange('BusinessParkID', Number(e.target.value))}
+                      style={{
+                        width: '100%', padding: '10px 14px', borderRadius: '8px',
+                        background: 'var(--bg-tertiary)',
+                        border: (fieldErrors.BusinessParkID || fieldErrors.ParkID) ? '1px solid #ef4444' : '1px solid var(--glass-border)',
+                        color: 'var(--text-primary)', fontSize: '0.88rem'
+                      }}
+                    >
+                      {parks.map(p => (
+                        <option key={p.BusinessParkID} value={p.BusinessParkID}>
+                          🏢 {p.BusinessParkName} ({p.BusinessParkCode})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <div style={{
+                      width: '100%', padding: '10px 14px', borderRadius: '8px',
+                      background: 'rgba(99, 102, 241, 0.08)',
+                      border: (fieldErrors.BusinessParkID || fieldErrors.ParkID) ? '1px solid #ef4444' : '1px solid rgba(99, 102, 241, 0.25)',
+                      color: 'var(--text-primary)', fontSize: '0.88rem',
+                      fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px'
+                    }}>
+                      🏢 {parks.length > 0 ? `${parks[0].BusinessParkName} (${parks[0].BusinessParkCode})` : 'Ethiopian IT Park'}
+                    </div>
+                  )}
+                  {(fieldErrors.BusinessParkID || fieldErrors.ParkID) && (
+                    <span style={{ fontSize: '0.74rem', color: '#f87171', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px', fontWeight: 600 }}>
+                      ⚠️ {fieldErrors.BusinessParkID || fieldErrors.ParkID}
+                    </span>
+                  )}
                   <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '3px', display: 'block' }}>
-                    {t('businessPark.singleCampusAssigned')}
+                    {parks.length > 1 ? t('businessPark.selectCampusForZone', 'Select campus to assign this zone') : t('businessPark.singleCampusAssigned')}
                   </span>
                 </div>
 

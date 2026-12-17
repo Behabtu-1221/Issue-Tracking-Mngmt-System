@@ -8,30 +8,35 @@ import {
 import notificationApi from '../api/notificationApi';
 import NotificationDetailModal from './NotificationDetailModal';
 import { useAuth } from '../../authentication/contexts/AuthContext';
+import { usePermissionContext } from '../../role-permission-management/contexts/PermissionContext';
 import { useTranslation } from '../../../i18n/LanguageContext';
 
-const glassCard = {
-  background: 'var(--glass-bg)',
-  border: '1px solid var(--glass-border)',
-  borderRadius: '20px',
-  backdropFilter: 'blur(16px)',
-  padding: '24px',
-  boxShadow: '0 8px 32px rgba(0, 0, 0, 0.08)'
+const saasSurface = {
+  background: 'var(--color-surface)',
+  border: '1px solid var(--color-border)',
+  borderRadius: '16px',
+  padding: '22px',
+  boxShadow: 'var(--shadow-sm)'
 };
 
 export default function NotifInboxTab({ onRefreshMetrics }) {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { isParkAdmin, isTechnician, hasPermission } = usePermissionContext();
   const { t } = useTranslation();
   const [notifications, setNotifications] = useState([]);
-  const [activeFilter, setActiveFilter] = useState('ALL'); // ALL, UNREAD, DISPATCH, APPROVAL, SLA, TICKET
+  const [activeFilter, setActiveFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [selectedNotif, setSelectedNotif] = useState(null);
   const [markingAll, setMarkingAll] = useState(false);
 
   const userRole = (user?.role || user?.RoleName || '').toUpperCase();
-  const isTech = userRole.includes('TECH');
+  const isTech = Boolean(isTechnician || userRole.includes('TECH'));
+  const canViewApprovals = Boolean(isParkAdmin || hasPermission?.('APPROVAL.VIEW'));
+  const canViewDispatch = Boolean(isParkAdmin || hasPermission?.('DISPATCH.VIEW') || isTech);
+  const canViewSla = Boolean(isParkAdmin || hasPermission?.('SLA.VIEW'));
+  const isStaffRole = Boolean(isParkAdmin || isTech || canViewApprovals || canViewDispatch || canViewSla);
 
   const loadInbox = async () => {
     setLoading(true);
@@ -111,36 +116,36 @@ export default function NotifInboxTab({ onRefreshMetrics }) {
         return {
           icon: Wrench,
           label: t('notifications.typeDispatchReady', 'Ready to Dispatch'),
-          color: '#0ea5e9',
-          bg: 'rgba(14, 165, 233, 0.15)',
-          border: 'rgba(14, 165, 233, 0.3)'
+          color: 'var(--color-info)',
+          bg: 'var(--color-info-bg)',
+          border: 'var(--color-info-border)'
         };
       case 'ISSUE_ASSIGNED':
       case 'ASSIGNMENT_REASSIGNED':
         return {
           icon: Wrench,
           label: t('notifications.typeDispatch', 'Work Dispatch'),
-          color: '#0ea5e9',
-          bg: 'rgba(14, 165, 233, 0.15)',
-          border: 'rgba(14, 165, 233, 0.3)'
+          color: 'var(--color-info)',
+          bg: 'var(--color-info-bg)',
+          border: 'var(--color-info-border)'
         };
       case 'SLA_BREACH':
       case 'SLA_WARNING':
         return {
           icon: ShieldAlert,
           label: t('notifications.typeSla', 'SLA Escalation'),
-          color: '#ef4444',
-          bg: 'rgba(239, 68, 68, 0.15)',
-          border: 'rgba(239, 68, 68, 0.3)'
+          color: 'var(--color-error)',
+          bg: 'var(--color-error-bg)',
+          border: 'var(--color-error-border)'
         };
       case 'APPROVAL_REQUIRED':
       case 'HIGHER_APPROVAL_REQUIRED':
         return {
           icon: CheckSquare,
           label: t('notifications.typeApproval', 'Approval Action'),
-          color: '#f59e0b',
-          bg: 'rgba(245, 158, 11, 0.15)',
-          border: 'rgba(245, 158, 11, 0.3)'
+          color: 'var(--color-warning)',
+          bg: 'var(--color-warning-bg)',
+          border: 'var(--color-warning-border)'
         };
       case 'DEPARTMENT_APPROVED':
       case 'APPROVAL_COMPLETED':
@@ -148,26 +153,26 @@ export default function NotifInboxTab({ onRefreshMetrics }) {
         return {
           icon: CheckCircle2,
           label: t('notifications.typeCompleted', 'Completed / Approved'),
-          color: '#10b981',
-          bg: 'rgba(16, 185, 129, 0.15)',
-          border: 'rgba(16, 185, 129, 0.3)'
+          color: 'var(--color-success)',
+          bg: 'var(--color-success-bg)',
+          border: 'var(--color-success-border)'
         };
       case 'ISSUE_CREATED':
       case 'REQUEST_SUBMITTED':
         return {
           icon: LifeBuoy,
-          label: t('notifications.typeTicket', 'Ticket Created'),
-          color: '#6366f1',
-          bg: 'rgba(99, 102, 241, 0.15)',
-          border: 'rgba(99, 102, 241, 0.3)'
+          label: t('notifications.typeTicket', 'Request Update'),
+          color: 'var(--color-primary)',
+          bg: 'var(--color-primary-subtle)',
+          border: 'var(--color-primary-border)'
         };
       default:
         return {
           icon: Bell,
           label: t('notifications.typeSystem', 'System Alert'),
-          color: '#8b5cf6',
-          bg: 'rgba(139, 92, 246, 0.15)',
-          border: 'rgba(139, 92, 246, 0.3)'
+          color: 'var(--color-primary)',
+          bg: 'var(--color-primary-subtle)',
+          border: 'var(--color-primary-border)'
         };
     }
   };
@@ -184,21 +189,21 @@ export default function NotifInboxTab({ onRefreshMetrics }) {
     const type = n?.TypeCode || '';
     const table = n?.TriggeredByTable || '';
     const resourceId = n?.TriggeredByID || '';
-    const role = userRole;
     const param = resourceId ? `?id=${resourceId}` : '';
 
-    if (type.startsWith('APPROVAL') || type === 'HIGHER_APPROVAL_REQUIRED' || table === 'Approval') {
+    if (!isStaffRole) {
+      navigate(resourceId ? `/issues/my-requests?requestId=${resourceId}` : '/issues/my-requests');
+      return;
+    }
+
+    if ((type.startsWith('APPROVAL') || type === 'HIGHER_APPROVAL_REQUIRED' || table === 'Approval') && canViewApprovals) {
       navigate(`/approvals/queue${param}`);
-    } else if (type === 'ISSUE_APPROVED_FOR_DISPATCH' || (type === 'APPROVAL_COMPLETED' && (role.includes('DISPATCH') || role.includes('MANAGER')))) {
+    } else if ((type === 'ISSUE_APPROVED_FOR_DISPATCH' || type === 'APPROVAL_COMPLETED') && canViewDispatch) {
       navigate(`/dispatch/queue${param}`);
-    } else if ((type === 'ISSUE_ASSIGNED' || type === 'ASSIGNMENT_REASSIGNED') && (isTech || role.includes('TECHNICIAN'))) {
+    } else if ((type === 'ISSUE_ASSIGNED' || type === 'ASSIGNMENT_REASSIGNED') && isTech) {
       navigate(resourceId ? `/technician/request/${resourceId}` : '/technician/assigned');
-    } else if (type === 'ISSUE_RESOLVED' && (role.includes('EMPLOYEE') || role.includes('TENANT'))) {
-      navigate(`/issues/my-requests${param}`);
-    } else if (table === 'SLAClock' || type.startsWith('SLA')) {
+    } else if ((table === 'SLAClock' || type.startsWith('SLA')) && canViewSla) {
       navigate('/sla/clocks');
-    } else if (role.includes('EMPLOYEE') || role.includes('TENANT')) {
-      navigate(`/issues/my-requests${param}`);
     } else {
       navigate(`/issues/tracker${param}`);
     }
@@ -229,76 +234,66 @@ export default function NotifInboxTab({ onRefreshMetrics }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* Search & Action Bar */}
-      <div style={{
-        ...glassCard,
-        padding: '18px 24px',
+      <div className="req-composer-card" style={{
+        ...saasSurface,
+        padding: '18px 22px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         flexWrap: 'wrap',
         gap: '16px'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: '1 1 320px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flex: '1 1 280px', minWidth: 0 }}>
           <div style={{
-            width: '42px', height: '42px', borderRadius: '12px',
-            background: unreadTotal > 0
-              ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.2) 0%, rgba(220, 38, 38, 0.1) 100%)'
-              : 'linear-gradient(135deg, rgba(99, 102, 241, 0.2) 0%, rgba(79, 70, 229, 0.1) 100%)',
+            width: '42px', height: '42px', borderRadius: '12px', flexShrink: 0,
+            background: unreadTotal > 0 ? 'var(--color-error-bg)' : 'var(--color-primary-subtle)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: unreadTotal > 0 ? '#ef4444' : '#6366f1',
-            border: `1px solid ${unreadTotal > 0 ? 'rgba(239, 68, 68, 0.3)' : 'rgba(99, 102, 241, 0.3)'}`
+            color: unreadTotal > 0 ? 'var(--color-error)' : 'var(--color-primary)',
+            border: `1px solid ${unreadTotal > 0 ? 'var(--color-error-border)' : 'var(--color-primary-border)'}`
           }}>
             <Bell size={20} />
           </div>
 
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <h3 style={{ margin: 0, color: 'var(--text-primary)', fontSize: '1.05rem', fontWeight: 800 }}>
-                {t('notifications.inboxTab.title', 'Notification Inbox & Alert Feed')}
+          <div style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <h3 style={{ margin: 0, color: 'var(--color-text)', fontSize: '1.0625rem', fontWeight: 700, fontFamily: "'Outfit', sans-serif" }}>
+                {t('notifications.inboxTab.title', 'Notification Inbox')}
               </h3>
               {unreadTotal > 0 && (
                 <span style={{
-                  background: '#ef4444', color: '#fff',
-                  padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 800
+                  background: 'var(--color-error)', color: '#fff',
+                  padding: '2px 9px', borderRadius: '999px', fontSize: '0.75rem', fontWeight: 700
                 }}>
                   {unreadTotal} {t('notifications.unread', 'Unread')}
                 </span>
               )}
             </div>
-            <p style={{ margin: '2px 0 0', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-              {t('notifications.inboxTab.subtitle', 'Personalized event broadcasts, ticket status changes, and action alerts')}
+            <p style={{ margin: '2px 0 0', color: 'var(--color-text-secondary)', fontSize: '0.875rem' }}>
+              {t('notifications.inboxTab.subtitle', 'Ticket status changes, technician updates, and service alerts')}
             </p>
           </div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           {/* Search Box */}
-          <div style={{ position: 'relative', width: '220px' }}>
-            <Search size={14} color="#94a3b8" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+          <div style={{ position: 'relative', width: '240px', maxWidth: '100%' }}>
+            <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', pointerEvents: 'none' }} />
             <input
               type="text"
+              className="enterprise-input search-input"
               placeholder={t('notifications.inboxTab.searchPlaceholder', 'Search notifications...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              style={{
-                width: '100%', padding: '8px 12px 8px 34px',
-                borderRadius: '10px', background: 'var(--bg-tertiary)',
-                border: '1px solid var(--glass-border)', color: 'var(--text-primary)',
-                fontSize: '0.82rem', outline: 'none'
-              }}
+              style={{ width: '100%', paddingLeft: '36px', fontSize: '0.875rem', minHeight: '38px' }}
             />
           </div>
 
           <button
+            type="button"
             onClick={loadInbox}
             disabled={loading}
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: '6px',
-              padding: '8px 14px', borderRadius: '10px',
-              border: '1px solid var(--glass-border)', background: 'var(--bg-tertiary)',
-              color: 'var(--text-secondary)', fontSize: '0.82rem', fontWeight: 600,
-              cursor: 'pointer', transition: 'all 0.2s'
-            }}
+            className="btn btn-secondary"
+            style={{ minHeight: '38px', padding: '0 14px', fontSize: '0.875rem', gap: '6px' }}
           >
             <RefreshCw size={14} style={{ animation: loading ? 'spin 1s linear infinite' : 'none' }} />
             <span>{t('common.refresh', 'Refresh')}</span>
@@ -306,16 +301,11 @@ export default function NotifInboxTab({ onRefreshMetrics }) {
 
           {unreadTotal > 0 && (
             <button
+              type="button"
               onClick={handleMarkAllRead}
               disabled={markingAll}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: '6px',
-                padding: '8px 16px', borderRadius: '10px', border: 'none',
-                background: 'var(--accent-gradient)', color: '#fff',
-                fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer',
-                boxShadow: '0 4px 12px rgba(99, 102, 241, 0.35)',
-                transition: 'all 0.2s'
-              }}
+              className="btn btn-primary"
+              style={{ minHeight: '38px', padding: '0 16px', fontSize: '0.875rem', gap: '6px' }}
             >
               <CheckCheck size={15} />
               <span>{t('notifications.inboxTab.markAllRead', 'Mark All Read')}</span>
@@ -325,36 +315,37 @@ export default function NotifInboxTab({ onRefreshMetrics }) {
       </div>
 
       {/* Filter Chips Bar */}
-      <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px' }}>
+      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
         {[
-          { id: 'ALL', label: t('notifications.inboxTab.allFilter', 'All Alerts'), count: notifications.length },
-          { id: 'UNREAD', label: t('notifications.inboxTab.unreadOnly', 'Unread Only'), count: unreadTotal },
-          { id: 'DISPATCH', label: t('notifications.typeDispatch', 'Work Dispatches'), count: notifications.filter(n => n.TypeCode?.includes('ASSIGN') || n.TypeCode === 'ISSUE_APPROVED_FOR_DISPATCH').length },
-          { id: 'APPROVAL', label: t('nav.approvals', 'Approvals'), count: notifications.filter(n => n.TypeCode?.includes('APPROVAL')).length },
-          { id: 'SLA', label: t('nav.sla', 'SLA Escalations'), count: notifications.filter(n => n.TypeCode?.includes('SLA')).length },
-          { id: 'RESOLVED', label: t('notifications.typeCompleted', 'Resolved'), count: notifications.filter(n => n.TypeCode?.includes('RESOLV') || n.StatusCode === 'RESOLVED').length },
-          { id: 'TICKET', label: t('notifications.typeTicket', 'Ticket Updates'), count: notifications.filter(n => n.TypeCode?.includes('ISSUE') && !n.TypeCode?.includes('ASSIGN')).length }
-        ].map(chip => {
+          { id: 'ALL', label: t('notifications.inboxTab.allFilter', 'All Alerts'), count: notifications.length, show: true },
+          { id: 'UNREAD', label: t('notifications.inboxTab.unreadOnly', 'Unread Only'), count: unreadTotal, show: true },
+          { id: 'TICKET', label: t('notifications.typeTicket', 'Request Updates'), count: notifications.filter(n => n.TypeCode?.includes('ISSUE') && !n.TypeCode?.includes('ASSIGN')).length, show: true },
+          { id: 'RESOLVED', label: t('notifications.typeCompleted', 'Resolved'), count: notifications.filter(n => n.TypeCode?.includes('RESOLV') || n.StatusCode === 'RESOLVED').length, show: true },
+          { id: 'DISPATCH', label: t('notifications.typeDispatch', 'Work Dispatches'), count: notifications.filter(n => n.TypeCode?.includes('ASSIGN') || n.TypeCode === 'ISSUE_APPROVED_FOR_DISPATCH').length, show: canViewDispatch },
+          { id: 'APPROVAL', label: t('nav.approvals', 'Approvals'), count: notifications.filter(n => n.TypeCode?.includes('APPROVAL')).length, show: canViewApprovals },
+          { id: 'SLA', label: t('nav.sla', 'SLA Escalations'), count: notifications.filter(n => n.TypeCode?.includes('SLA')).length, show: canViewSla }
+        ].filter(chip => chip.show).map(chip => {
           const isActive = activeFilter === chip.id;
           return (
             <button
+              type="button"
               key={chip.id}
               onClick={() => setActiveFilter(chip.id)}
               style={{
-                display: 'inline-flex', alignItems: 'center', gap: '6px',
-                padding: '7px 14px', borderRadius: '20px',
-                fontSize: '0.78rem', fontWeight: isActive ? 700 : 500,
-                background: isActive ? 'var(--accent-gradient)' : 'var(--bg-tertiary)',
-                border: isActive ? '1px solid transparent' : '1px solid var(--glass-border)',
-                color: isActive ? '#fff' : 'var(--text-secondary)',
-                cursor: 'pointer', transition: 'all 0.2s', whiteSpace: 'nowrap'
+                display: 'inline-flex', alignItems: 'center', gap: '8px',
+                padding: '7px 14px', borderRadius: '999px',
+                fontSize: '0.8125rem', fontWeight: isActive ? 600 : 500,
+                background: isActive ? 'var(--color-primary)' : 'var(--color-surface)',
+                border: `1px solid ${isActive ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                color: isActive ? '#ffffff' : 'var(--color-text-secondary)',
+                cursor: 'pointer', transition: 'all 0.16s ease', whiteSpace: 'nowrap'
               }}
             >
               <span>{chip.label}</span>
               <span style={{
-                fontSize: '0.68rem', padding: '1px 6px', borderRadius: '10px',
-                background: isActive ? 'rgba(255,255,255,0.25)' : 'rgba(148,163,184,0.15)',
-                color: isActive ? '#fff' : 'var(--text-muted)', fontWeight: 700
+                fontSize: '0.75rem', padding: '1px 7px', borderRadius: '999px',
+                background: isActive ? 'rgba(255,255,255,0.22)' : 'var(--color-elevated)',
+                color: isActive ? '#ffffff' : 'var(--color-text-muted)', fontWeight: 600
               }}>
                 {chip.count}
               </span>
@@ -364,24 +355,24 @@ export default function NotifInboxTab({ onRefreshMetrics }) {
       </div>
 
       {/* Notification Items List */}
-      <div style={{ ...glassCard, padding: '18px 20px' }}>
+      <div className="req-composer-card" style={{ ...saasSurface, padding: '18px 20px' }}>
         {loading ? (
-          <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '60px 0' }}>
-            <RefreshCw size={28} style={{ animation: 'spin 1s linear infinite', margin: '0 auto 12px', color: '#6366f1' }} />
-            <span style={{ fontSize: '0.86rem' }}>{t('notifications.loadingInbox', 'Synchronizing notification inbox...')}</span>
+          <div style={{ textAlign: 'center', color: 'var(--color-text-muted)', padding: '56px 0' }}>
+            <RefreshCw size={26} style={{ animation: 'spin 1s linear infinite', margin: '0 auto 12px', color: 'var(--color-primary)' }} />
+            <span style={{ fontSize: '0.875rem' }}>{t('notifications.loadingInbox', 'Loading notification inbox...')}</span>
           </div>
         ) : filteredNotifications.length === 0 ? (
-          <div style={{ textAlign: 'center', color: 'var(--text-muted)', padding: '60px 20px' }}>
-            <Bell size={42} color="rgba(148, 163, 184, 0.3)" style={{ marginBottom: '12px' }} />
-            <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+          <div style={{ textAlign: 'center', color: 'var(--color-text-muted)', padding: '56px 20px' }}>
+            <Bell size={40} style={{ margin: '0 auto 12px', color: 'var(--color-text-muted)', opacity: 0.45 }} />
+            <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--color-text)' }}>
               {t('notifications.inboxTab.emptyTitle', 'No notifications in this view')}
             </div>
-            <div style={{ fontSize: '0.8rem', marginTop: '4px' }}>
+            <div style={{ fontSize: '0.875rem', marginTop: '4px', color: 'var(--color-text-secondary)' }}>
               {searchQuery ? t('notifications.tryClearingSearch', 'Try clearing your search query') : t('notifications.inboxTab.emptyDesc', 'You are all caught up! No alerts awaiting response.')}
             </div>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {filteredNotifications.map((n, i) => {
               const meta = getTypeMeta(n.TypeCode);
               const IconComp = meta.icon;
@@ -391,36 +382,26 @@ export default function NotifInboxTab({ onRefreshMetrics }) {
                 <div
                   key={n.UserNotificationID || i}
                   onClick={() => handleItemClick(n)}
+                  className="transition-all"
                   style={{
-                    background: isUnread
-                      ? 'linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(79, 70, 229, 0.04) 100%)'
-                      : 'var(--bg-tertiary)',
-                    border: isUnread ? '1px solid rgba(99, 102, 241, 0.35)' : '1px solid var(--glass-border)',
-                    borderLeft: isUnread ? '4px solid #6366f1' : '1px solid var(--glass-border)',
-                    borderRadius: '16px',
-                    padding: '16px 20px',
+                    background: isUnread ? 'var(--color-primary-subtle)' : 'var(--color-elevated)',
+                    border: `1px solid ${isUnread ? 'var(--color-primary-border)' : 'var(--color-border)'}`,
+                    borderLeft: isUnread ? '4px solid var(--color-primary)' : '1px solid var(--color-border)',
+                    borderRadius: '14px',
+                    padding: '16px 18px',
                     display: 'flex',
                     alignItems: 'flex-start',
                     justifyContent: 'space-between',
-                    gap: '16px',
+                    flexWrap: 'wrap',
+                    gap: '14px',
                     cursor: 'pointer',
-                    transition: 'all 0.2s cubic-bezier(0.4,0,0.2,1)',
-                    boxShadow: isUnread ? '0 4px 18px rgba(99, 102, 241, 0.1)' : 'none',
-                    animation: `fadeInUp 0.25s ease-out ${Math.min(i * 0.04, 0.4)}s both`
-                  }}
-                  onMouseEnter={e => {
-                    e.currentTarget.style.transform = 'translateX(3px)';
-                    e.currentTarget.style.borderColor = 'rgba(99, 102, 241, 0.5)';
-                  }}
-                  onMouseLeave={e => {
-                    e.currentTarget.style.transform = 'translateX(0)';
-                    e.currentTarget.style.borderColor = isUnread ? 'rgba(99, 102, 241, 0.35)' : 'var(--glass-border)';
+                    animation: `fadeInUp 0.22s ease-out ${Math.min(i * 0.03, 0.3)}s both`
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px', flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14px', flex: '1 1 320px', minWidth: 0 }}>
                     {/* Event Icon Badge */}
                     <div style={{
-                      width: '40px', height: '40px', borderRadius: '12px',
+                      width: '40px', height: '40px', borderRadius: '11px',
                       background: meta.bg, border: `1px solid ${meta.border}`,
                       color: meta.color, display: 'flex', alignItems: 'center',
                       justifyContent: 'center', flexShrink: 0, marginTop: '2px'
@@ -429,36 +410,33 @@ export default function NotifInboxTab({ onRefreshMetrics }) {
                     </div>
 
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '4px', flexWrap: 'wrap' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
                         <h4 style={{
                           margin: 0,
-                          color: isUnread ? 'var(--text-primary)' : 'var(--text-secondary)',
-                          fontSize: '0.94rem',
-                          fontWeight: isUnread ? 800 : 600
+                          color: isUnread ? 'var(--color-text)' : 'var(--color-text-secondary)',
+                          fontSize: '0.9375rem',
+                          fontWeight: isUnread ? 700 : 600
                         }}>
                           {n.Title}
                         </h4>
 
                         <span style={{
                           background: meta.bg, color: meta.color,
-                          padding: '1px 8px', borderRadius: '6px', fontSize: '0.68rem',
-                          fontWeight: 800, border: `1px solid ${meta.border}`,
-                          letterSpacing: '0.3px', textTransform: 'uppercase'
+                          padding: '2px 8px', borderRadius: '6px', fontSize: '0.75rem',
+                          fontWeight: 600, border: `1px solid ${meta.border}`
                         }}>
                           {meta.label}
                         </span>
 
                         {n.PriorityCode && (
                           <span style={{
-                            fontSize: '0.66rem',
-                            fontWeight: 800,
-                            padding: '1px 6px',
-                            borderRadius: '5px',
-                            letterSpacing: '0.3px',
-                            textTransform: 'uppercase',
-                            background: n.PriorityCode === 'CRITICAL' ? 'rgba(239, 68, 68, 0.18)' : n.PriorityCode === 'HIGH' ? 'rgba(245, 158, 11, 0.18)' : 'rgba(59, 130, 246, 0.18)',
-                            color: n.PriorityCode === 'CRITICAL' ? '#ef4444' : n.PriorityCode === 'HIGH' ? '#f59e0b' : '#3b82f6',
-                            border: `1px solid ${n.PriorityCode === 'CRITICAL' ? 'rgba(239, 68, 68, 0.35)' : n.PriorityCode === 'HIGH' ? 'rgba(245, 158, 11, 0.35)' : 'rgba(59, 130, 246, 0.35)'}`
+                            fontSize: '0.75rem',
+                            fontWeight: 700,
+                            padding: '2px 8px',
+                            borderRadius: '6px',
+                            background: n.PriorityCode === 'CRITICAL' ? 'var(--color-error-bg)' : n.PriorityCode === 'HIGH' ? 'var(--color-warning-bg)' : 'var(--color-info-bg)',
+                            color: n.PriorityCode === 'CRITICAL' ? 'var(--color-error)' : n.PriorityCode === 'HIGH' ? 'var(--color-warning)' : 'var(--color-info)',
+                            border: `1px solid ${n.PriorityCode === 'CRITICAL' ? 'var(--color-error-border)' : n.PriorityCode === 'HIGH' ? 'var(--color-warning-border)' : 'var(--color-info-border)'}`
                           }}>
                             {n.PriorityCode}
                           </span>
@@ -467,14 +445,14 @@ export default function NotifInboxTab({ onRefreshMetrics }) {
                         {isUnread && (
                           <span style={{
                             width: '8px', height: '8px', borderRadius: '50%',
-                            background: '#ef4444', boxShadow: '0 0 8px #ef4444'
+                            background: 'var(--color-primary)'
                           }} />
                         )}
                       </div>
 
                       <p style={{
-                        margin: '0 0 8px', color: 'var(--text-secondary)',
-                        fontSize: '0.86rem', lineHeight: 1.5,
+                        margin: '0 0 10px', color: 'var(--color-text-secondary)',
+                        fontSize: '0.875rem', lineHeight: 1.5,
                         display: '-webkit-box', WebkitLineClamp: 2,
                         WebkitBoxOrient: 'vertical', overflow: 'hidden'
                       }}>
@@ -482,8 +460,8 @@ export default function NotifInboxTab({ onRefreshMetrics }) {
                       </p>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '5px', color: 'var(--text-muted)', fontSize: '0.74rem' }}>
-                          <Clock size={12} />
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '5px', color: 'var(--color-text-muted)', fontSize: '0.8125rem' }}>
+                          <Clock size={13} />
                           <span title={formatFullDate(n.NotificationDate || n.CreatedDate)}>
                             {formatRelativeTime(n.NotificationDate || n.CreatedDate)}
                           </span>
@@ -491,23 +469,23 @@ export default function NotifInboxTab({ onRefreshMetrics }) {
 
                         {(n.RequestNumber || n.TriggeredByID) && (
                           <span style={{
-                            color: '#818cf8', fontSize: '0.74rem', fontWeight: 700,
+                            color: 'var(--color-primary)', fontSize: '0.8125rem', fontWeight: 600,
                             display: 'inline-flex', alignItems: 'center', gap: '4px',
-                            background: 'rgba(99, 102, 241, 0.1)', padding: '1px 7px',
-                            borderRadius: '5px', border: '1px solid rgba(99, 102, 241, 0.2)'
+                            background: 'var(--color-primary-subtle)', padding: '2px 8px',
+                            borderRadius: '6px', border: '1px solid var(--color-primary-border)'
                           }}>
                             <span>{n.RequestNumber ? `#${n.RequestNumber}` : `Ref #${n.TriggeredByID}`}</span>
                           </span>
                         )}
 
                         {n.DepartmentName && (
-                          <span style={{ color: 'var(--text-muted)', fontSize: '0.74rem', fontWeight: 500 }}>
+                          <span style={{ color: 'var(--color-text-muted)', fontSize: '0.8125rem', fontWeight: 500 }}>
                             {n.DepartmentName}
                           </span>
                         )}
 
-                        <span style={{ color: 'var(--accent-primary)', fontSize: '0.75rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                          <Eye size={12} /> {t('notifications.viewDetails', 'View Details')}
+                        <span style={{ color: 'var(--color-primary)', fontSize: '0.8125rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <Eye size={13} /> {t('notifications.viewDetails', 'View Details')}
                         </span>
                       </div>
                     </div>
@@ -517,55 +495,49 @@ export default function NotifInboxTab({ onRefreshMetrics }) {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
                     {isUnread && (
                       <button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           handleMarkRead(n.UserNotificationID);
                         }}
                         title={t('notifications.markReadTitle', 'Mark as Read')}
                         style={{
-                          background: 'rgba(99, 102, 241, 0.15)',
-                          border: '1px solid rgba(99, 102, 241, 0.3)',
+                          background: 'var(--color-primary-subtle)',
+                          border: '1px solid var(--color-primary-border)',
                           borderRadius: '8px',
                           padding: '6px 12px',
-                          color: '#818cf8',
-                          fontSize: '0.76rem',
-                          fontWeight: 700,
+                          color: 'var(--color-primary)',
+                          fontSize: '0.8125rem',
+                          fontWeight: 600,
                           cursor: 'pointer',
-                          display: 'flex',
+                          display: 'inline-flex',
                           alignItems: 'center',
-                          gap: '5px',
-                          transition: 'all 0.2s'
+                          gap: '5px'
                         }}
                       >
-                        <Check size={13} />
-                        <span>{t('notifications.readBtn', 'Read')}</span>
+                        <Check size={14} />
+                        <span>{t('notifications.readBtn', 'Mark Read')}</span>
                       </button>
                     )}
 
                     {(n.TriggeredByID || n.RequestNumber) && (
                       <button
+                        type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           handleNavigateToResource(n);
                         }}
                         title="Open Resource Directly"
+                        className="btn btn-secondary"
                         style={{
-                          background: 'var(--bg-primary)',
-                          border: '1px solid var(--glass-border)',
-                          borderRadius: '8px',
                           padding: '6px 12px',
-                          color: 'var(--text-primary)',
-                          fontSize: '0.76rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          transition: 'all 0.2s'
+                          minHeight: '34px',
+                          fontSize: '0.8125rem',
+                          gap: '6px'
                         }}
                       >
                         <span>Open</span>
-                        <ExternalLink size={12} />
+                        <ExternalLink size={13} />
                       </button>
                     )}
                   </div>

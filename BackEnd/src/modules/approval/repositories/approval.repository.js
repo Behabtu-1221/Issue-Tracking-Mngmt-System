@@ -33,8 +33,9 @@ export const approvalRepository = {
     };
   },
 
-  async findAll({ search, statusCode, tenantId, departmentId, page = 1, limit = 50 }) {
+  async findAll({ search, statusCode, status, tenantId, departmentId, page = 1, limit = 50 }) {
     const offset = (page - 1) * limit;
+    const filterStatus = statusCode || status;
     let sql = `
       SELECT a.*,
         ir.RequestNumber,
@@ -57,9 +58,9 @@ export const approvalRepository = {
       sql += ` AND ir.AssignedDepartmentID = ?`;
       params.push(Number(departmentId));
     }
-    if (statusCode) {
+    if (filterStatus) {
       sql += ` AND a.ApprovalStatusCode = ?`;
-      params.push(statusCode);
+      params.push(filterStatus);
     }
     if (search) {
       sql += ` AND (a.Title LIKE ? OR ir.RequestNumber LIKE ? OR ir.Title LIKE ?)`;
@@ -80,7 +81,7 @@ export const approvalRepository = {
     const countParams = [];
     if (tenantId) { countSql += ` AND ir.TenantID = ?`; countParams.push(Number(tenantId)); }
     if (departmentId) { countSql += ` AND ir.AssignedDepartmentID = ?`; countParams.push(Number(departmentId)); }
-    if (statusCode) { countSql += ` AND a.ApprovalStatusCode = ?`; countParams.push(statusCode); }
+    if (filterStatus) { countSql += ` AND a.ApprovalStatusCode = ?`; countParams.push(filterStatus); }
     if (search) {
       countSql += ` AND (a.Title LIKE ? OR ir.RequestNumber LIKE ? OR ir.Title LIKE ?)`;
       countParams.push(`%${search}%`, `%${search}%`, `%${search}%`);
@@ -206,13 +207,18 @@ export const approvalRepository = {
     );
     const isParkAdmin = Boolean(adminRole) || Number(userId) === 1;
 
-    // Check user departments (where user is Department Manager or has DEPARTMENT_MANAGER role)
+    // Check user departments (where user is appointed Manager or has DEPARTMENT_MANAGER role)
     const userDepts = await query(
       `SELECT DISTINCT d.DepartmentID 
        FROM Department d 
        LEFT JOIN EmployeeAssignment ea ON d.DepartmentID = ea.DepartmentID AND ea.UserID = ? AND ea.IsActive = 1 AND ea.IsDeleted = 0
-       WHERE d.ManagerUserID = ? OR ea.UserID IS NOT NULL`,
-      [userId, userId]
+       LEFT JOIN \`User\` u ON u.DepartmentID = d.DepartmentID AND u.UserID = ? AND u.IsActive = 1 AND u.IsDeleted = 0
+       LEFT JOIN UserRole ur ON (ur.UserID = ? AND ur.IsActive = 1 AND ur.IsDeleted = 0)
+       LEFT JOIN Role r ON ur.RoleID = r.RoleID AND r.RoleCode IN ('DEPARTMENT_MANAGER', 'MANAGER', 'DISPATCHER', 'FACILITY_MANAGER')
+       WHERE d.ManagerUserID = ? 
+          OR (u.UserID IS NOT NULL AND r.RoleCode IS NOT NULL)
+          OR (ea.UserID IS NOT NULL AND r.RoleCode IS NOT NULL)`,
+      [userId, userId, userId, userId]
     );
     const managedDeptIds = userDepts.map(d => d.DepartmentID);
 

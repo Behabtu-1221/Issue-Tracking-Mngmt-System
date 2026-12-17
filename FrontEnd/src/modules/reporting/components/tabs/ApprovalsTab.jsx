@@ -1,23 +1,25 @@
 import React from 'react';
 import { CheckSquare, Clock, CheckCircle2, XCircle, RotateCcw, Zap } from 'lucide-react';
+import { useTranslation } from '../../../../i18n';
 import KPICard from '../KPICard';
 import ReportDataTable from '../ReportDataTable';
 
 export default function ApprovalsTab({ data, loading, filters }) {
+  const { t } = useTranslation();
   const kpis = data?.kpis || {};
   const stageBreakdown = data?.stageBreakdown || [];
 
   const stageColumns = [
     {
       key: 'StageNumber',
-      label: 'Approval Stage Level',
+      label: t('reporting.approvals.stageLevel', 'Approval Stage Level'),
       sortable: true,
-      render: (val) => <span style={{ fontWeight: 700 }}>Stage {val}</span>
+      render: (val) => <span style={{ fontWeight: 700 }}>{t('reporting.approvals.stage', { stage: val }, `Stage ${val}`)}</span>
     },
-    { key: 'TotalStages', label: 'Total Invocations', sortable: true },
+    { key: 'TotalStages', label: t('reporting.approvals.totalInvocations', 'Total Invocations'), sortable: true },
     {
       key: 'PendingStages',
-      label: 'Pending In Queue',
+      label: t('reporting.approvals.pendingQueue', 'Pending In Queue'),
       sortable: true,
       render: (val) => (
         <span style={{ padding: '2px 8px', borderRadius: '10px', fontSize: '0.75rem', fontWeight: 800, background: 'rgba(245, 158, 11, 0.15)', color: '#f59e0b' }}>
@@ -27,13 +29,13 @@ export default function ApprovalsTab({ data, loading, filters }) {
     },
     {
       key: 'ApprovedStages',
-      label: 'Approved Decisions',
+      label: t('reporting.approvals.approvedDecisions', 'Approved Decisions'),
       sortable: true,
       render: (val) => <span style={{ color: '#10b981', fontWeight: 700 }}>{val || 0}</span>
     },
     {
       key: 'RejectedStages',
-      label: 'Rejected Decisions',
+      label: t('reporting.approvals.rejectedDecisions', 'Rejected Decisions'),
       sortable: true,
       render: (val) => <span style={{ color: '#ef4444', fontWeight: 700 }}>{val || 0}</span>
     }
@@ -44,9 +46,9 @@ export default function ApprovalsTab({ data, loading, filters }) {
       {/* KPI Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
         <KPICard
-          title="Total Governance Requests"
+          title={t('reporting.approvals.totalGovernance', 'Total Governance Requests')}
           value={loading ? '...' : kpis.totalApprovals || 0}
-          subtext="Workflow authorizations"
+          subtext={t('reporting.approvals.workflowAuthorizations', 'Workflow authorizations')}
           icon={CheckSquare}
           iconBg="rgba(59, 130, 246, 0.15)"
           iconColor="#3b82f6"
@@ -54,18 +56,18 @@ export default function ApprovalsTab({ data, loading, filters }) {
         />
 
         <KPICard
-          title="Pending Approval Queue"
+          title={t('reporting.approvals.pendingQueueCard', 'Pending Approval Queue')}
           value={loading ? '...' : kpis.pendingApprovals || 0}
-          subtext="Awaiting manager sign-off"
+          subtext={t('reporting.approvals.awaitingSignoff', 'Awaiting manager sign-off')}
           icon={Clock}
           iconBg="rgba(245, 158, 11, 0.15)"
           iconColor="#f59e0b"
           accentColor="#f59e0b"
-          badge={kpis.pendingApprovals > 0 ? { label: 'Active', bg: 'rgba(245, 158, 11, 0.2)', color: '#f59e0b' } : null}
+          badge={kpis.pendingApprovals > 0 ? { label: t('reporting.filters.active', 'Active'), bg: 'rgba(245, 158, 11, 0.2)', color: '#f59e0b' } : null}
         />
 
         <KPICard
-          title="Approved Decisions"
+          title={t('reporting.approvals.approvedDecisions', 'Approved Decisions')}
           value={loading ? '...' : kpis.approvedCount || 0}
           subtext="Authorized requests"
           icon={CheckCircle2}
@@ -75,7 +77,7 @@ export default function ApprovalsTab({ data, loading, filters }) {
         />
 
         <KPICard
-          title="Rejected / Returned"
+          title={t('reporting.approvals.rejectedDecisions', 'Rejected / Returned')}
           value={loading ? '...' : (kpis.rejectedCount || 0) + (kpis.returnedCount || 0)}
           subtext={`${kpis.rejectedCount || 0} rejected, ${kpis.returnedCount || 0} returned`}
           icon={XCircle}
@@ -85,7 +87,7 @@ export default function ApprovalsTab({ data, loading, filters }) {
         />
 
         <KPICard
-          title="Decision Velocity"
+          title={t('reporting.approvals.approvalVelocity', 'Decision Velocity')}
           value={loading ? '...' : `${kpis.avgTurnaroundHours || 0} hrs`}
           subtext="Avg time to decision"
           icon={Zap}
@@ -97,7 +99,7 @@ export default function ApprovalsTab({ data, loading, filters }) {
 
       {/* Stage Breakdown Matrix */}
       <ReportDataTable
-        title="Multi-Stage Governance Workflow Bottlenecks"
+        title={t('reporting.approvals.breakdownTitle', 'Multi-Stage Governance Workflow Bottlenecks')}
         columns={stageColumns}
         data={stageBreakdown}
         reportType="APPROVAL_ANALYTICS"

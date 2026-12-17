@@ -1,6 +1,11 @@
 import reportingRepository from '../repositories/reporting.repository.js';
 import AppError from '../../../shared/errors/AppError.js';
-import { generateCSV, generateExcelHTML } from '../utils/export-generator.js';
+import {
+  generateCSV,
+  generateJSON,
+  generateExcelHTML,
+  generatePrintableReportHTML
+} from '../utils/export-generator.js';
 
 /**
  * Resolves date range bounds based on quick preset or explicit ISO dates.
@@ -13,6 +18,10 @@ function resolveDateRange(dateRange, startDate, endDate) {
   if (dateRange && dateRange !== 'CUSTOM') {
     end = new Date(now);
     switch (dateRange) {
+      case 'ALL':
+        start = null;
+        end = null;
+        break;
       case 'TODAY':
         start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
         break;
@@ -48,7 +57,22 @@ function resolveDateRange(dateRange, startDate, endDate) {
  */
 function resolveScope(actor, queryFilters = {}) {
   const userType = (actor?.userTypeCode || '').toUpperCase();
-  const isParkAdmin = ['SUPER_ADMIN', 'ADMIN', 'ADMINISTRATOR', 'PARK_ADMIN', 'PARK_SUPER_ADMIN', 'BUSINESS_PARK_ADMIN'].includes(userType) || actor?.isParkAdmin;
+  const hasTenantAssociation = Boolean(actor?.tenantId);
+  const isParkAdmin = !hasTenantAssociation && (
+    ['SUPER_ADMIN', 'ADMIN', 'ADMINISTRATOR', 'PARK_ADMIN', 'PARK_SUPER_ADMIN', 'BUSINESS_PARK_ADMIN'].includes(userType) ||
+    Boolean(actor?.isParkAdmin)
+  );
+  const isDeptManager = !isParkAdmin && !hasTenantAssociation && (
+    ['DEPARTMENT_MANAGER', 'MANAGER', 'DISPATCHER', 'FACILITY_MANAGER'].includes(userType) ||
+    Boolean(actor?.departmentId)
+  );
+
+  if (
+    ['TENANT_REPRESENTATIVE', 'TENANT_ADMIN', 'COMPANY_ADMIN'].includes(userType) ||
+    (!isParkAdmin && !isDeptManager && hasTenantAssociation)
+  ) {
+    throw new AppError('Access denied: Reports and BI analytics are disabled for tenant representative roles', 403);
+  }
 
   let tenantId = queryFilters.tenantId ? Number(queryFilters.tenantId) : undefined;
   let departmentId = queryFilters.departmentId ? Number(queryFilters.departmentId) : undefined;
@@ -57,22 +81,24 @@ function resolveScope(actor, queryFilters = {}) {
   let requesterUserId = queryFilters.requesterUserId ? Number(queryFilters.requesterUserId) : undefined;
 
   if (!isParkAdmin) {
-    const isDeptManager = ['DEPARTMENT_MANAGER', 'MANAGER', 'DISPATCHER', 'FACILITY_MANAGER'].includes(userType) ||
-      Boolean(actor?.departmentId && !actor?.tenantId);
-
     if (isDeptManager && actor?.departmentId) {
-      // Department managers are strictly locked to their assigned department across all tenants
+      // Department managers are locked to their assigned department, and can optionally slice by tenant
       departmentId = Number(actor.departmentId);
-      tenantId = undefined;
-    } else if (actor?.tenantId) {
-      // Tenant users are strictly isolated to their own Tenant
+    } else if (hasTenantAssociation) {
+      // Tenant representatives / company users are strictly isolated to their own Tenant
       tenantId = Number(actor.tenantId);
     }
 
     if (userType === 'TECHNICIAN' || userType === 'PARK_TECHNICIAN') {
       assignedUserId = Number(actor.userId);
+      if (actor?.departmentId) {
+        departmentId = Number(actor.departmentId);
+      }
     } else if (userType === 'EMPLOYEE' || userType === 'TENANT_USER') {
       requesterUserId = Number(actor.userId);
+    } else if (!isDeptManager && !hasTenantAssociation) {
+      // Fallback safeguard for any non-admin user without explicit tenant/department role
+      requesterUserId = Number(actor?.userId || 0);
     }
   }
 
@@ -82,8 +108,19 @@ function resolveScope(actor, queryFilters = {}) {
     teamId,
     assignedUserId,
     requesterUserId,
+    userId: Number(actor?.userId || 0),
+    userType,
+    isParkAdmin,
+    isDeptManager,
+    hasTenantAssociation,
     isGlobal: isParkAdmin
   };
+}
+
+function assertStaffOperationalAccess(scope, featureName = 'Operational analytics') {
+  if (scope.hasTenantAssociation || ['EMPLOYEE', 'TENANT_USER', 'TENANT_REPRESENTATIVE', 'TENANT_ADMIN', 'COMPANY_ADMIN'].includes(scope.userType)) {
+    throw new AppError(`Access denied: ${featureName} is restricted to business park operations roles`, 403);
+  }
 }
 
 export const reportingService = {
@@ -96,7 +133,9 @@ export const reportingService = {
       ...scope,
       ...dates,
       priority: filters.priority,
-      status: filters.status
+      status: filters.status,
+      categoryId: filters.serviceCategoryId || filters.categoryId,
+      search: filters.search
     });
   },
 
@@ -110,7 +149,7 @@ export const reportingService = {
       ...dates,
       priority: filters.priority,
       status: filters.status,
-      categoryId: filters.serviceCategoryId,
+      categoryId: filters.serviceCategoryId || filters.categoryId,
       serviceId: filters.serviceId,
       search: filters.search,
       page: Number(filters.page || 1),
@@ -123,11 +162,16 @@ export const reportingService = {
   // ── Assignment & Workload ──
   async getAssignmentAnalytics(filters, actor) {
     const scope = resolveScope(actor, filters);
+    assertStaffOperationalAccess(scope, 'Assignment & workload analytics');
     const dates = resolveDateRange(filters.dateRange, filters.startDate, filters.endDate);
 
     return reportingRepository.getAssignmentAnalytics({
       ...scope,
-      ...dates
+      ...dates,
+      priority: filters.priority,
+      status: filters.status,
+      categoryId: filters.serviceCategoryId || filters.categoryId,
+      search: filters.search
     });
   },
 
@@ -139,7 +183,11 @@ export const reportingService = {
     return reportingRepository.getSLAAnalytics({
       ...scope,
       ...dates,
-      priority: filters.priority
+      priority: filters.priority,
+      status: filters.status,
+      categoryId: filters.serviceCategoryId || filters.categoryId,
+      search: filters.search,
+      limit: Number(filters.limit || 50)
     });
   },
 
@@ -150,7 +198,12 @@ export const reportingService = {
 
     return reportingRepository.getTenantPerformance({
       tenantId: scope.tenantId,
+      departmentId: scope.departmentId,
       ...dates,
+      priority: filters.priority,
+      status: filters.status,
+      categoryId: filters.serviceCategoryId || filters.categoryId,
+      search: filters.search,
       page: Number(filters.page || 1),
       limit: Number(filters.limit || 50)
     });
@@ -164,31 +217,45 @@ export const reportingService = {
     return reportingRepository.getDepartmentPerformance({
       tenantId: scope.tenantId,
       departmentId: scope.departmentId,
-      ...dates
+      ...dates,
+      priority: filters.priority,
+      status: filters.status,
+      categoryId: filters.serviceCategoryId || filters.categoryId,
+      search: filters.search
     });
   },
 
   // ── Approval Analytics ──
   async getApprovalAnalytics(filters, actor) {
     const scope = resolveScope(actor, filters);
+    assertStaffOperationalAccess(scope, 'Approval governance analytics');
     const dates = resolveDateRange(filters.dateRange, filters.startDate, filters.endDate);
 
     return reportingRepository.getApprovalAnalytics({
       tenantId: scope.tenantId,
       departmentId: scope.departmentId,
-      ...dates
+      ...dates,
+      priority: filters.priority,
+      status: filters.status,
+      categoryId: filters.serviceCategoryId || filters.categoryId,
+      search: filters.search
     });
   },
 
   // ── Audit Analytics ──
   async getAuditAnalytics(filters, actor) {
     const scope = resolveScope(actor, filters);
+    assertStaffOperationalAccess(scope, 'Audit & compliance telemetry');
+    if (['TECHNICIAN', 'PARK_TECHNICIAN'].includes(scope.userType)) {
+      throw new AppError('Access denied: Audit logs are restricted to management and compliance roles', 403);
+    }
     const dates = resolveDateRange(filters.dateRange, filters.startDate, filters.endDate);
 
     return reportingRepository.getAuditAnalytics({
       tenantId: scope.tenantId,
-      userId: filters.userId ? Number(filters.userId) : undefined,
+      userId: !scope.isGlobal && !scope.tenantId ? scope.userId : (filters.userId ? Number(filters.userId) : undefined),
       ...dates,
+      search: filters.search,
       page: Number(filters.page || 1),
       limit: Number(filters.limit || 50)
     });
@@ -246,6 +313,7 @@ export const reportingService = {
     const scope = resolveScope(actor);
     return reportingRepository.getReportSchedules({
       tenantId: scope.tenantId,
+      userId: scope.userId,
       isGlobal: scope.isGlobal
     });
   },
@@ -264,6 +332,12 @@ export const reportingService = {
     if (!sched) {
       throw new AppError(`Report schedule with ID ${id} not found`, 404);
     }
+    const scope = resolveScope(actor);
+    const isOwner = Number(sched.CreatedBy) === Number(actor?.userId);
+    const sameTenant = Boolean(scope.tenantId) && Number(sched.TenantID) === Number(scope.tenantId);
+    if (!scope.isGlobal && !isOwner && !sameTenant) {
+      throw new AppError('Access denied: You can only modify report schedules within your authorized scope', 403);
+    }
     return reportingRepository.updateReportSchedule(id, {
       ...data,
       ModifiedBy: Number(actor?.userId || 1)
@@ -274,6 +348,12 @@ export const reportingService = {
     const sched = await reportingRepository.findReportScheduleById(id);
     if (!sched) {
       throw new AppError(`Report schedule with ID ${id} not found`, 404);
+    }
+    const scope = resolveScope(actor);
+    const isOwner = Number(sched.CreatedBy) === Number(actor?.userId);
+    const sameTenant = Boolean(scope.tenantId) && Number(sched.TenantID) === Number(scope.tenantId);
+    if (!scope.isGlobal && !isOwner && !sameTenant) {
+      throw new AppError('Access denied: You can only remove report schedules within your authorized scope', 403);
     }
     await reportingRepository.deleteReportSchedule(id, Number(actor?.userId || 1));
     return { message: 'Report schedule removed successfully' };
@@ -286,20 +366,41 @@ export const reportingService = {
       throw new AppError(`Report schedule with ID ${id} not found`, 404);
     }
 
+    const scope = resolveScope(actor, { tenantId: sched.TenantID });
+    const isOwner = Number(sched.CreatedBy) === Number(actor?.userId);
+    const sameTenant = Boolean(scope.tenantId) && Number(sched.TenantID) === Number(scope.tenantId);
+    if (!scope.isGlobal && !isOwner && !sameTenant) {
+      throw new AppError('Access denied: You cannot execute schedules outside your authorized scope', 403);
+    }
+
     // Execute corresponding report domain based on schedule type
     let rowsCount = 0;
-    const scope = resolveScope(actor, { tenantId: sched.TenantID });
 
     try {
       if (sched.ReportTypeCode === 'REQUEST_ANALYTICS') {
         const res = await reportingRepository.getRequestAnalytics({ ...scope, limit: 500 });
         rowsCount = res.total;
       } else if (sched.ReportTypeCode === 'TENANT_ANALYTICS') {
-        const res = await reportingRepository.getTenantPerformance({ tenantId: scope.tenantId, limit: 500 });
+        const res = await reportingRepository.getTenantPerformance({ tenantId: scope.tenantId, departmentId: scope.departmentId, limit: 500 });
+        rowsCount = res.total;
+      } else if (sched.ReportTypeCode === 'WORKLOAD_ANALYTICS') {
+        const res = await reportingRepository.getAssignmentAnalytics(scope);
+        rowsCount = (res.technicianWorkload || []).length;
+      } else if (sched.ReportTypeCode === 'SLA_ANALYTICS') {
+        const res = await reportingRepository.getSLAAnalytics(scope);
+        rowsCount = (res.recentBreaches || []).length;
+      } else if (sched.ReportTypeCode === 'DEPARTMENT_ANALYTICS') {
+        const res = await reportingRepository.getDepartmentPerformance(scope);
+        rowsCount = Array.isArray(res) ? res.length : 0;
+      } else if (sched.ReportTypeCode === 'APPROVAL_ANALYTICS') {
+        const res = await reportingRepository.getApprovalAnalytics(scope);
+        rowsCount = res.kpis?.totalApprovals || 0;
+      } else if (sched.ReportTypeCode === 'AUDIT_ANALYTICS') {
+        const res = await reportingRepository.getAuditAnalytics({ tenantId: scope.tenantId, limit: 500 });
         rowsCount = res.total;
       } else {
         const res = await reportingRepository.getExecutiveOverview(scope);
-        rowsCount = res.kpis?.totalRequests || 1;
+        rowsCount = res.kpis?.totalRequests || 0;
       }
 
       const durationMs = Date.now() - startTime;
@@ -351,6 +452,7 @@ export const reportingService = {
     const scope = resolveScope(actor);
     return reportingRepository.getExecutionHistory({
       tenantId: scope.tenantId,
+      userId: scope.userId,
       isGlobal: scope.isGlobal,
       limit: 50
     });
@@ -361,27 +463,64 @@ export const reportingService = {
     const startTime = Date.now();
     const scope = resolveScope(actor, filters);
     const dates = resolveDateRange(filters.dateRange, filters.startDate, filters.endDate);
+    const categoryId = filters.serviceCategoryId || filters.categoryId;
+    const priority = filters.priority;
+    const status = filters.status;
+    const search = filters.search;
+
+    const normalizedType = String(reportType || 'EXECUTIVE_SUMMARY').toUpperCase();
+    const normalizedFormat = String(format || 'CSV').toUpperCase();
 
     let columns = [];
     let rows = [];
     let title = 'Operational Intelligence Report';
     let summaryStats = null;
 
-    if (reportType === 'REQUEST_ANALYTICS' || reportType === 'REQUESTS') {
+    const scopeLabel = scope.isGlobal
+      ? 'Global Business Park'
+      : scope.isDeptManager
+        ? `Department #${scope.departmentId}${scope.tenantId ? ` (Tenant #${scope.tenantId})` : ''}`
+        : scope.tenantId
+          ? `Tenant #${scope.tenantId}${scope.requesterUserId ? ` (User #${scope.requesterUserId})` : ''}`
+          : scope.assignedUserId
+            ? `Assigned User #${scope.assignedUserId}`
+            : `User #${scope.userId}`;
+
+    const meta = {
+      'Access Scope': scopeLabel,
+      'Date Preset': filters.dateRange || (dates.startDate ? 'CUSTOM' : 'ALL'),
+      Priority: priority || 'All',
+      Status: status || 'All',
+      Search: search || undefined
+    };
+
+    if (normalizedType === 'REQUEST_ANALYTICS' || normalizedType === 'REQUESTS') {
       title = 'Issue & Request Analytics Report';
       const result = await reportingRepository.getRequestAnalytics({
         ...scope,
         ...dates,
-        priority: filters.priority,
-        status: filters.status,
-        limit: 500
+        priority,
+        status,
+        categoryId,
+        serviceId: filters.serviceId,
+        search,
+        page: 1,
+        limit: 5000,
+        sortBy: filters.sortBy || 'CreatedDate',
+        sortOrder: filters.sortOrder || 'DESC'
       });
       rows = result.requests || [];
+      summaryStats = {
+        'Total Matching Requests': result.total || rows.length,
+        'Exported Rows': rows.length
+      };
       columns = [
         { key: 'RequestNumber', label: 'Ticket #' },
         { key: 'Title', label: 'Title / Subject' },
         { key: 'PriorityCode', label: 'Priority' },
         { key: 'StatusCode', label: 'Status' },
+        { key: 'CategoryName', label: 'Service Category' },
+        { key: 'ServiceName', label: 'Service' },
         { key: 'TenantName', label: 'Tenant Company' },
         { key: 'DepartmentName', label: 'Responsible Dept' },
         { key: 'AssignedTechnicianName', label: 'Assigned Technician' },
@@ -390,14 +529,26 @@ export const reportingService = {
         { key: 'ElapsedHours', label: 'Elapsed (Hrs)' },
         { key: 'SLAStatus', label: 'SLA Status' }
       ];
-    } else if (reportType === 'TENANT_ANALYTICS' || reportType === 'TENANTS') {
+    } else if (normalizedType === 'TENANT_ANALYTICS' || normalizedType === 'TENANTS') {
       title = 'Tenant Service Performance & Benchmarking';
       const result = await reportingRepository.getTenantPerformance({
         tenantId: scope.tenantId,
+        departmentId: scope.departmentId,
         ...dates,
-        limit: 200
+        priority,
+        status,
+        categoryId,
+        search,
+        page: 1,
+        limit: 1000
       });
       rows = result.tenants || [];
+      summaryStats = {
+        'Tenants Evaluated': result.total || rows.length,
+        'Total Requests': rows.reduce((sum, r) => sum + (Number(r.TotalRequests) || 0), 0),
+        'Total Open Work': rows.reduce((sum, r) => sum + (Number(r.OpenRequests) || 0), 0),
+        'Total SLA Breaches': rows.reduce((sum, r) => sum + (Number(r.SLABreachCount) || 0), 0)
+      };
       columns = [
         { key: 'CompanyName', label: 'Company Name' },
         { key: 'TenantCode', label: 'Tenant Code' },
@@ -409,30 +560,122 @@ export const reportingService = {
         { key: 'AvgResolutionHours', label: 'Avg Resolution (Hrs)' },
         { key: 'SLABreachCount', label: 'SLA Breaches' }
       ];
-    } else if (reportType === 'WORKLOAD_ANALYTICS' || reportType === 'WORKLOAD') {
+    } else if (
+      normalizedType === 'WORKLOAD_ANALYTICS' ||
+      normalizedType === 'WORKLOAD' ||
+      normalizedType === 'ASSIGNMENT_ANALYTICS' ||
+      normalizedType === 'ASSIGNMENTS'
+    ) {
+      assertStaffOperationalAccess(scope, 'Workload analytics export');
       title = 'Technician & Team Workload Distribution';
       const result = await reportingRepository.getAssignmentAnalytics({
         ...scope,
-        ...dates
+        ...dates,
+        priority,
+        status,
+        categoryId,
+        search
       });
-      rows = result.technicianWorkload || [];
-      columns = [
-        { key: 'TechnicianName', label: 'Technician Name' },
-        { key: 'Email', label: 'Email' },
-        { key: 'TeamName', label: 'Assigned Team' },
-        { key: 'DepartmentName', label: 'Department' },
-        { key: 'ActiveWorkload', label: 'Active Workload' },
-        { key: 'CompletedTasks', label: 'Completed Tasks' },
-        { key: 'TotalAssigned', label: 'Total Assigned' },
-        { key: 'AvgCompletionHours', label: 'Avg Turnaround (Hrs)' }
-      ];
-    } else if (reportType === 'DEPARTMENT_ANALYTICS' || reportType === 'DEPARTMENTS') {
+      summaryStats = {
+        'Total Scoped Requests': result.summary?.totalRequests || 0,
+        'Assigned Requests': result.summary?.assignedRequests || 0,
+        'Unassigned Backlog': result.summary?.unassignedBacklog || 0,
+        'Pending Start': result.summary?.assignedPendingStart || 0,
+        'Active In Progress': result.summary?.activeInProgress || 0,
+        'Completed Assignments': result.summary?.completedAssignments || 0
+      };
+      if ((result.technicianWorkload || []).length > 0) {
+        rows = result.technicianWorkload;
+        columns = [
+          { key: 'TechnicianName', label: 'Technician Name' },
+          { key: 'Email', label: 'Email' },
+          { key: 'TeamName', label: 'Assigned Team' },
+          { key: 'DepartmentName', label: 'Department' },
+          { key: 'ActiveWorkload', label: 'Active Workload' },
+          { key: 'CompletedTasks', label: 'Completed Tasks' },
+          { key: 'TotalAssigned', label: 'Total Assigned' },
+          { key: 'AvgCompletionHours', label: 'Avg Turnaround (Hrs)' }
+        ];
+      } else {
+        rows = result.teamWorkload || [];
+        columns = [
+          { key: 'TeamName', label: 'Team Name' },
+          { key: 'DepartmentName', label: 'Department' },
+          { key: 'TotalAssignments', label: 'Total Assignments' },
+          { key: 'ActiveWorkload', label: 'Active Workload' },
+          { key: 'CompletedWork', label: 'Completed Work' }
+        ];
+      }
+    } else if (normalizedType === 'SLA_ANALYTICS' || normalizedType === 'SLA') {
+      title = 'SLA Compliance & Escalation Audit Report';
+      const result = await reportingRepository.getSLAAnalytics({
+        ...scope,
+        ...dates,
+        priority,
+        status,
+        categoryId,
+        search,
+        limit: 2000
+      });
+      summaryStats = {
+        'Monitored SLA Clocks': result.kpis?.totalClocks || 0,
+        'Resolution Compliance': `${result.kpis?.resolutionCompliancePct ?? 100}%`,
+        'Response Compliance': `${result.kpis?.responseCompliancePct ?? 100}%`,
+        'Total SLA Breaches': result.kpis?.totalBreaches || 0,
+        'Active Running Clocks': result.kpis?.activeRunningClocks || 0,
+        'Paused Clocks': result.kpis?.pausedClocks || 0,
+        'Completed Clocks': result.kpis?.completedClocks || 0
+      };
+      if ((result.recentBreaches || []).length > 0) {
+        rows = result.recentBreaches;
+        columns = [
+          { key: 'RequestNumber', label: 'Ticket #' },
+          { key: 'RequestTitle', label: 'Request Subject' },
+          { key: 'PriorityCode', label: 'Priority' },
+          { key: 'DepartmentName', label: 'Department' },
+          { key: 'BreachType', label: 'Breach Type' },
+          { key: 'SeverityLevel', label: 'Severity' },
+          { key: 'ActualBreachDateTime', label: 'Breach Timestamp' },
+          { key: 'AcknowledgedByName', label: 'Acknowledged By' },
+          { key: 'AcknowledgedDateTime', label: 'Acknowledged At' }
+        ];
+      } else if ((result.performanceByDepartment || []).length > 0) {
+        rows = result.performanceByDepartment;
+        columns = [
+          { key: 'DepartmentName', label: 'Department' },
+          { key: 'TotalClocks', label: 'Total SLA Clocks' },
+          { key: 'CompliantCount', label: 'Compliant Clocks' },
+          { key: 'BreachedCount', label: 'Breached Clocks' },
+          { key: 'CompliancePct', label: 'Compliance (%)' }
+        ];
+      } else {
+        rows = result.performanceByPriority || [];
+        columns = [
+          { key: 'PriorityCode', label: 'Priority' },
+          { key: 'TotalClocks', label: 'Total SLA Clocks' },
+          { key: 'CompliantCount', label: 'Compliant Clocks' },
+          { key: 'BreachedCount', label: 'Breached Clocks' },
+          { key: 'CompliancePct', label: 'Compliance (%)' }
+        ];
+      }
+    } else if (normalizedType === 'DEPARTMENT_ANALYTICS' || normalizedType === 'DEPARTMENTS') {
       title = 'Department Performance & Workload Efficiency';
       rows = await reportingRepository.getDepartmentPerformance({
         tenantId: scope.tenantId,
         departmentId: scope.departmentId,
-        ...dates
+        ...dates,
+        priority,
+        status,
+        categoryId,
+        search
       });
+      summaryStats = {
+        'Departments Evaluated': rows.length,
+        'Total Assigned Requests': rows.reduce((sum, r) => sum + (Number(r.TotalAssignedRequests) || 0), 0),
+        'Active Open Workload': rows.reduce((sum, r) => sum + (Number(r.ActiveWorkload) || 0), 0),
+        'Resolved Requests': rows.reduce((sum, r) => sum + (Number(r.ResolvedRequests) || 0), 0),
+        'Total SLA Breaches': rows.reduce((sum, r) => sum + (Number(r.SLABreaches) || 0), 0)
+      };
       columns = [
         { key: 'DepartmentName', label: 'Department Name' },
         { key: 'DepartmentCode', label: 'Code' },
@@ -442,11 +685,78 @@ export const reportingService = {
         { key: 'ResolvedRequests', label: 'Resolved' },
         { key: 'CompletionRatePct', label: 'Completion (%)' },
         { key: 'AvgResolutionHours', label: 'Avg Resolution (Hrs)' },
+        { key: 'TotalTeamsCount', label: 'Teams' },
         { key: 'SLABreaches', label: 'SLA Breaches' }
+      ];
+    } else if (normalizedType === 'APPROVAL_ANALYTICS' || normalizedType === 'APPROVALS') {
+      assertStaffOperationalAccess(scope, 'Approval governance export');
+      title = 'Approval & Governance Turnaround Report';
+      const result = await reportingRepository.getApprovalAnalytics({
+        tenantId: scope.tenantId,
+        departmentId: scope.departmentId,
+        ...dates,
+        priority,
+        status,
+        categoryId,
+        search
+      });
+      summaryStats = {
+        'Total Approval Requests': result.kpis?.totalApprovals || 0,
+        'Pending Approvals': result.kpis?.pendingApprovals || 0,
+        'Approved Decisions': result.kpis?.approvedCount || 0,
+        'Rejected Decisions': result.kpis?.rejectedCount || 0,
+        'Returned for Revision': result.kpis?.returnedCount || 0,
+        'Avg Turnaround (Hrs)': result.kpis?.avgTurnaroundHours || 0
+      };
+      rows = result.stageBreakdown || [];
+      columns = [
+        { key: 'StageNumber', label: 'Stage #' },
+        { key: 'TotalStages', label: 'Total Stage Tasks' },
+        { key: 'PendingStages', label: 'Pending' },
+        { key: 'ApprovedStages', label: 'Approved' },
+        { key: 'RejectedStages', label: 'Rejected' }
+      ];
+    } else if (normalizedType === 'AUDIT_ANALYTICS' || normalizedType === 'AUDIT') {
+      assertStaffOperationalAccess(scope, 'Audit telemetry export');
+      if (['TECHNICIAN', 'PARK_TECHNICIAN'].includes(scope.userType)) {
+        throw new AppError('Access denied: Audit logs are restricted to management and compliance roles', 403);
+      }
+      title = 'System Audit & Compliance Telemetry Report';
+      const result = await reportingRepository.getAuditAnalytics({
+        tenantId: scope.tenantId,
+        userId: !scope.isGlobal && !scope.tenantId ? scope.userId : (filters.userId ? Number(filters.userId) : undefined),
+        ...dates,
+        search,
+        page: 1,
+        limit: 2000
+      });
+      summaryStats = {
+        'Total Audit Events': result.summary?.totalAuditEvents || 0,
+        'Distinct Active Users': result.summary?.activeUsersCount || 0,
+        'Unique Source IPs': result.summary?.uniqueIPsCount || 0,
+        'Exported Records': (result.logs || []).length
+      };
+      rows = result.logs || [];
+      columns = [
+        { key: 'AuditLogID', label: 'Event ID' },
+        { key: 'AuditDateTime', label: 'Timestamp' },
+        { key: 'UserName', label: 'Actor Name' },
+        { key: 'UserEmail', label: 'Actor Email' },
+        { key: 'TenantName', label: 'Tenant Company' },
+        { key: 'RecordID', label: 'Target Record ID' },
+        { key: 'IPAddress', label: 'IP Address' },
+        { key: 'UserAgent', label: 'User Agent' }
       ];
     } else {
       title = 'Executive BI Dashboard KPI Summary';
-      const exec = await reportingRepository.getExecutiveOverview({ ...scope, ...dates });
+      const exec = await reportingRepository.getExecutiveOverview({
+        ...scope,
+        ...dates,
+        priority,
+        status,
+        categoryId,
+        search
+      });
       summaryStats = {
         'Total Request Volume': exec.kpis?.totalRequests || 0,
         'Active Open Requests': exec.kpis?.openRequests || 0,
@@ -455,59 +765,80 @@ export const reportingService = {
         'SLA Compliance Rate': `${exec.kpis?.slaCompliancePct || 0}%`,
         'Total SLA Breaches': exec.kpis?.totalSlaBreaches || 0,
         'Overdue Requests': exec.kpis?.overdueRequests || 0,
+        'Major Incidents': exec.kpis?.majorIncidents || 0,
         'Avg Resolution Turnaround': `${exec.kpis?.avgResolutionHours || 0} Hours`
       };
-      rows = (exec.volumeTrend || []).map(t => ({
-        PeriodDate: t.PeriodDate,
-        TotalCount: t.TotalCount,
-        ResolvedCount: t.ResolvedCount,
-        CriticalCount: t.CriticalCount
-      }));
-      columns = [
-        { key: 'PeriodDate', label: 'Period Date' },
-        { key: 'TotalCount', label: 'Total Submissions' },
-        { key: 'ResolvedCount', label: 'Resolved Tickets' },
-        { key: 'CriticalCount', label: 'Critical (P1)' }
-      ];
+      if ((exec.volumeTrend || []).length > 0) {
+        rows = exec.volumeTrend.map(t => ({
+          PeriodDate: t.PeriodDate,
+          TotalCount: t.TotalCount,
+          ResolvedCount: t.ResolvedCount,
+          CriticalCount: t.CriticalCount
+        }));
+        columns = [
+          { key: 'PeriodDate', label: 'Period Date' },
+          { key: 'TotalCount', label: 'Total Submissions' },
+          { key: 'ResolvedCount', label: 'Resolved Tickets' },
+          { key: 'CriticalCount', label: 'Critical / P1' }
+        ];
+      } else {
+        rows = exec.statusBreakdown || [];
+        columns = [
+          { key: 'StatusCode', label: 'Status' },
+          { key: 'Count', label: 'Request Count' }
+        ];
+      }
     }
 
     let fileContent = '';
     let mimeType = 'text/csv';
     let fileExt = 'csv';
 
-    const normalizedFormat = format?.toUpperCase() || 'CSV';
-
-    if (normalizedFormat === 'EXCEL' || normalizedFormat === 'XLSX') {
-      fileContent = generateExcelHTML(title, columns, rows, summaryStats);
+    if (normalizedFormat === 'EXCEL' || normalizedFormat === 'XLSX' || normalizedFormat === 'XLS') {
+      fileContent = generateExcelHTML(title, columns, rows, summaryStats, meta);
       mimeType = 'application/vnd.ms-excel';
       fileExt = 'xls';
+    } else if (normalizedFormat === 'JSON') {
+      fileContent = generateJSON(title, columns, rows, summaryStats, meta);
+      mimeType = 'application/json';
+      fileExt = 'json';
+    } else if (normalizedFormat === 'PDF' || normalizedFormat === 'HTML') {
+      fileContent = generatePrintableReportHTML(title, columns, rows, summaryStats, meta);
+      mimeType = 'text/html';
+      fileExt = 'html';
     } else {
       fileContent = generateCSV(columns, rows);
       mimeType = 'text/csv';
       fileExt = 'csv';
     }
 
-    // Record execution in history
-    await reportingRepository.recordExecution({
-      TenantID: scope.tenantId,
-      ReportName: title,
-      ReportTypeCode: reportType,
-      TriggerType: 'EXPORT_DOWNLOAD',
-      ExportFormat: normalizedFormat,
-      RowCount: rows.length,
-      DurationMs: Date.now() - startTime,
-      StatusCode: 'SUCCESS',
-      ExecutedByUserID: Number(actor?.userId || 1),
-      ExecutionStartDateTime: new Date(startTime),
-      ExecutionEndDateTime: new Date()
-    });
+    // Record execution telemetry without blocking download on metadata issues
+    try {
+      const historyFormat = ['CSV', 'EXCEL', 'PDF'].includes(normalizedFormat) ? normalizedFormat : 'CSV';
+      await reportingRepository.recordExecution({
+        TenantID: scope.tenantId,
+        ReportName: title,
+        ReportTypeCode: normalizedType,
+        TriggerType: 'EXPORT_DOWNLOAD',
+        ExportFormat: historyFormat,
+        RowCount: rows.length,
+        DurationMs: Date.now() - startTime,
+        StatusCode: 'SUCCESS',
+        ExecutedByUserID: Number(actor?.userId || 1),
+        ExecutionStartDateTime: new Date(startTime),
+        ExecutionEndDateTime: new Date()
+      });
+    } catch {
+      // Non-blocking audit telemetry
+    }
 
-    const filename = `${reportType.toLowerCase()}_export_${new Date().toISOString().slice(0, 10)}.${fileExt}`;
+    const filename = `${normalizedType.toLowerCase()}_export_${new Date().toISOString().slice(0, 10)}.${fileExt}`;
 
     return {
       fileContent,
       mimeType,
       filename,
+      fileExt,
       rowCount: rows.length
     };
   }

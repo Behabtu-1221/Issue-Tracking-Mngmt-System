@@ -17,7 +17,7 @@ router.use(dataScope);
 
 const adminMutationGuard = (req, res, next) => {
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
-    return authorizeRoles('SUPER_ADMIN', 'PARK_ADMIN', 'PARK_SUPER_ADMIN')(req, res, next);
+    return authorizeRoles('SUPER_ADMIN', 'ADMIN', 'ADMINISTRATOR', 'PARK_ADMIN', 'PARK_SUPER_ADMIN')(req, res, next);
   }
   next();
 };

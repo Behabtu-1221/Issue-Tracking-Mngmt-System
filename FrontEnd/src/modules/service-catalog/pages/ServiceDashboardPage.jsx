@@ -16,7 +16,19 @@ export default function ServiceDashboardPage() {
   const navigate = useNavigate();
   const { user, isParkAdmin, isCompanyAdmin, hasPermission } = usePermissionContext();
   const roleCode = (user?.userTypeCode || user?.UserTypeCode || (user?.roles && user?.roles[0]?.RoleCode) || '').toUpperCase();
-  const isEmployee = roleCode === 'EMPLOYEE' || (!isParkAdmin && !isCompanyAdmin && !hasPermission('Service.Create'));
+  const isTenantOrRequester = Boolean(
+    isCompanyAdmin ||
+    user?.TenantID != null ||
+    user?.tenantId != null ||
+    ['EMPLOYEE', 'TECHNICIAN', 'PARK_TECHNICIAN', 'TENANT_REPRESENTATIVE', 'TENANT_ADMIN', 'COMPANY_ADMIN'].includes(roleCode)
+  );
+  const canManageCatalog = !isTenantOrRequester && (
+    isParkAdmin ||
+    hasPermission('Service.Create') ||
+    hasPermission('Service.Update') ||
+    hasPermission('Service.Delete')
+  );
+  const isEmployee = !canManageCatalog;
 
   const [metrics, setMetrics] = useState(null);
   const [ecoMetrics, setEcoMetrics] = useState(null);
@@ -748,7 +760,7 @@ export default function ServiceDashboardPage() {
                 cursor: 'pointer'
               }}
             >
-              {t('catalog.dashboard.manageCategories', 'Manage Categories')}
+              {isEmployee ? t('catalog.dashboard.browseCategories', 'Browse Categories') : t('catalog.dashboard.manageCategories', 'Manage Categories')}
             </button>
           </div>
 

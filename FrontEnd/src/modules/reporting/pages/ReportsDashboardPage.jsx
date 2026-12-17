@@ -3,10 +3,15 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   BarChart3, Activity, ListChecks, Users, Clock, Building2,
   Network, CheckSquare, Shield, BookOpen, Bookmark, Calendar,
-  Download, RefreshCw, AlertTriangle
+  Download, RefreshCw, AlertTriangle, CheckCircle2, AlertCircle
 } from 'lucide-react';
+import { useTranslation } from '../../../i18n';
 import { usePermissionContext } from '../../role-permission-management/contexts/PermissionContext';
+import AccessDeniedPage from '../../role-permission-management/components/AccessDeniedPage';
 import reportingApi from '../api/reportingApi';
+import { tenantApi } from '../../tenant/api/tenantApi';
+import { orgApi } from '../../organization/api/orgApi';
+import { serviceCatalogApi } from '../../service-catalog/api/serviceCatalogApi';
 import ReportingFilterBar from '../components/ReportingFilterBar';
 import ExportDropdown from '../components/ExportDropdown';
 import SavedReportModal from '../components/SavedReportModal';
@@ -25,19 +30,68 @@ import SavedReportsTab from '../components/tabs/SavedReportsTab';
 import SchedulesTab from '../components/tabs/SchedulesTab';
 
 export default function ReportsDashboardPage({ defaultTab = 'executive' }) {
+  const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { isParkAdmin, isCompanyAdmin } = usePermissionContext();
+  const { user, isParkAdmin, isCompanyAdmin, hasAnyPermission, loading: permLoading } = usePermissionContext();
 
-  const currentTab = searchParams.get('tab') || defaultTab;
+  const userType = (user?.userTypeCode || user?.UserTypeCode || '').toUpperCase();
+  const hasTenant = Boolean(user?.tenantId || user?.TenantID);
+  const hasDept = Boolean(user?.departmentId || user?.DepartmentID);
+  const isDeptManager = !isParkAdmin && !hasTenant && (
+    ['DEPARTMENT_MANAGER', 'MANAGER', 'DISPATCHER', 'FACILITY_MANAGER'].includes(userType) || hasDept
+  );
+  const isTenantRepUser = !isParkAdmin && (isCompanyAdmin || hasTenant);
+  const isTechnicianUser = !isParkAdmin && !isTenantRepUser && !isDeptManager && ['TECHNICIAN', 'PARK_TECHNICIAN'].includes(userType);
+  const isEmployeeUser = !isParkAdmin && !isTenantRepUser && !isDeptManager && !isTechnicianUser;
+
+  const canFilterTenants = isParkAdmin || isDeptManager;
+  const canFilterDepartments = !isDeptManager;
+
+  const TAB_REPORT_TYPE_MAP = {
+    executive: 'EXECUTIVE_SUMMARY',
+    requests: 'REQUEST_ANALYTICS',
+    workload: 'WORKLOAD_ANALYTICS',
+    sla: 'SLA_ANALYTICS',
+    tenants: 'TENANT_ANALYTICS',
+    departments: 'DEPARTMENT_ANALYTICS',
+    approvals: 'APPROVAL_ANALYTICS',
+    audit: 'AUDIT_ANALYTICS'
+  };
+
+  const tabs = [
+    { id: 'executive', label: t('reporting.tabs.executive', isTenantRepUser ? 'Company Overview' : 'Executive BI'), icon: BarChart3 },
+    { id: 'requests', label: t('reporting.tabs.requests', 'Requests Analytics'), icon: ListChecks },
+    ...((isParkAdmin || isDeptManager || isTechnicianUser)
+      ? [{ id: 'workload', label: t('reporting.tabs.workload', 'Workload Balance'), icon: Users }]
+      : []),
+    { id: 'sla', label: t('reporting.tabs.sla', 'SLA Performance'), icon: Clock },
+    ...(canFilterTenants ? [{ id: 'tenants', label: t('reporting.tabs.tenants', 'Tenant Benchmarks'), icon: Building2 }] : []),
+    ...(!isEmployeeUser ? [{ id: 'departments', label: t('reporting.tabs.departments', 'Departments'), icon: Network }] : []),
+    ...((isParkAdmin || isDeptManager || hasAnyPermission(['Issue.Approve', 'Approval.Decide'])) && !isTenantRepUser
+      ? [{ id: 'approvals', label: t('reporting.tabs.approvals', 'Approvals'), icon: CheckSquare }]
+      : []),
+    ...((isParkAdmin || (hasAnyPermission(['Audit.Read', 'Audit.Export']) && !isTenantRepUser && !isEmployeeUser && !isTechnicianUser))
+      ? [{ id: 'audit', label: t('reporting.tabs.audit', 'Audit Telemetry'), icon: Shield }]
+      : []),
+    ...(!isEmployeeUser ? [
+      { id: 'saved', label: t('reporting.tabs.saved', 'Saved Reports'), icon: Bookmark },
+      { id: 'schedules', label: t('reporting.tabs.schedules', 'Schedules'), icon: Calendar }
+    ] : [])
+  ];
+
+  const requestedTab = searchParams.get('tab') || defaultTab;
+  const currentTab = tabs.some(tab => tab.id === requestedTab) ? requestedTab : 'executive';
 
   // Filter State
   const [filters, setFilters] = useState({
-    dateRange: '30D',
+    dateRange: 'ALL',
     startDate: '',
     endDate: '',
     tenantId: '',
     departmentId: '',
+    categoryId: '',
+    serviceCategoryId: '',
     priority: '',
     status: '',
     search: ''
@@ -56,42 +110,73 @@ export default function ReportsDashboardPage({ defaultTab = 'executive' }) {
   const [schedules, setSchedules] = useState([]);
   const [executions, setExecutions] = useState([]);
 
+  // Toast Notification State
+  const [toastMessage, setToastMessage] = useState(null);
+  const showToast = useCallback((message, type = 'success') => {
+    setToastMessage({ message, type });
+    setTimeout(() => {
+      setToastMessage(prev => (prev?.message === message ? null : prev));
+    }, 3500);
+  }, []);
+
   // Modals
   const [showSavedModal, setShowSavedModal] = useState(false);
   const [showScheduleModal, setShowScheduleModal] = useState(false);
 
-  // Lookups
+  // Lookups (Integrated from Tenant, Org & Service Catalog modules)
   const [tenants, setTenants] = useState([]);
   const [departments, setDepartments] = useState([]);
+  const [categories, setCategories] = useState([]);
 
   // Set active tab
   const handleTabChange = (tabId) => {
     setSearchParams({ tab: tabId });
   };
 
-  // Load Tenants & Departments for filter dropdowns
+  // Load Tenants, Departments & Categories from cross-module APIs according to role access
   useEffect(() => {
+    if (permLoading || isTenantRepUser) return;
     async function loadLookups() {
       try {
-        const [tenantRes, deptRes] = await Promise.all([
-          reportingApi.getTenantPerformance({ limit: 100 }).catch(() => ({ data: { data: { tenants: [] } } })),
-          reportingApi.getDepartmentPerformance({}).catch(() => ({ data: { data: [] } }))
+        const [tenantRes, deptRes, catRes] = await Promise.all([
+          canFilterTenants
+            ? tenantApi.getTenants({ limit: 100 }).catch(() => reportingApi.getTenantPerformance({ limit: 100 }).catch(() => ({ data: { data: [] } })))
+            : Promise.resolve({ data: { data: [] } }),
+          canFilterDepartments
+            ? orgApi.getDepartments({ limit: 100 }).catch(() => reportingApi.getDepartmentPerformance({}).catch(() => ({ data: { data: [] } })))
+            : Promise.resolve({ data: { data: [] } }),
+          serviceCatalogApi.getCategories({ limit: 100 }).catch(() => ({ data: { data: [] } }))
         ]);
-        setTenants(tenantRes.data?.data?.tenants || []);
-        setDepartments(deptRes.data?.data || []);
+
+        const rawTenants = tenantRes.data?.data?.tenants || tenantRes.data?.data || tenantRes.data || [];
+        const rawDepts = deptRes.data?.data?.departments || deptRes.data?.data || deptRes.data || [];
+        const rawCats = catRes.data?.data?.categories || catRes.data?.data || catRes.data || [];
+
+        setTenants(Array.isArray(rawTenants) ? rawTenants : []);
+        setDepartments(Array.isArray(rawDepts) ? rawDepts : []);
+        setCategories(Array.isArray(rawCats) ? rawCats : []);
       } catch (err) {
         console.error('Error loading filter lookups:', err);
       }
     }
     loadLookups();
-  }, []);
+  }, [canFilterTenants, canFilterDepartments, isTenantRepUser, permLoading]);
 
   // Fetch Active Tab Data
   const fetchData = useCallback(async () => {
+    if (permLoading) return;
+    if (isTenantRepUser) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
+      setTabData(null);
+      const cleanFilterParams = Object.fromEntries(
+        Object.entries(filters).filter(([, v]) => v !== '' && v !== undefined && v !== null)
+      );
       const queryParams = {
-        ...filters,
+        ...cleanFilterParams,
         page,
         limit: pageSize,
         sortBy,
@@ -147,14 +232,21 @@ export default function ReportsDashboardPage({ defaultTab = 'executive' }) {
       }
     } catch (err) {
       console.error(`Failed to fetch report data for tab [${currentTab}]:`, err);
+      setTabData(null);
+      showToast(err?.response?.data?.message || t('reporting.fetchError', 'Unable to load analytics for this view.'), 'error');
     } finally {
       setLoading(false);
     }
-  }, [currentTab, filters, page, pageSize, sortBy, sortOrder]);
+  }, [currentTab, filters, page, pageSize, sortBy, sortOrder, showToast, t, isTenantRepUser, permLoading]);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const handleFiltersChange = (nextFilters) => {
+    setFilters(nextFilters);
+    setPage(1);
+  };
 
   // Run Saved Report preset
   const handleRunSavedReport = (savedReport) => {
@@ -164,22 +256,37 @@ export default function ReportsDashboardPage({ defaultTab = 'executive' }) {
     } catch (e) { cfg = {}; }
 
     setFilters(prev => ({ ...prev, ...cfg }));
-    const targetTab = (savedReport.ReportTypeCode || 'EXECUTIVE_SUMMARY').toLowerCase().replace('_analytics', '').replace('_summary', '');
-    handleTabChange(targetTab === 'executive' ? 'executive' : targetTab === 'request' ? 'requests' : targetTab === 'sla' ? 'sla' : targetTab === 'tenant' ? 'tenants' : 'executive');
+    setPage(1);
+    const reportToTab = {
+      EXECUTIVE_SUMMARY: 'executive',
+      REQUEST_ANALYTICS: 'requests',
+      WORKLOAD_ANALYTICS: 'workload',
+      SLA_ANALYTICS: 'sla',
+      TENANT_ANALYTICS: 'tenants',
+      DEPARTMENT_ANALYTICS: 'departments',
+      APPROVAL_ANALYTICS: 'approvals',
+      AUDIT_ANALYTICS: 'audit'
+    };
+    const nextTab = reportToTab[savedReport.ReportTypeCode] || 'executive';
+    handleTabChange(tabs.some(tb => tb.id === nextTab) ? nextTab : 'executive');
   };
 
-  const tabs = [
-    { id: 'executive', label: 'Executive BI', icon: BarChart3 },
-    { id: 'requests', label: 'Requests Analytics', icon: ListChecks },
-    { id: 'workload', label: 'Workload Balance', icon: Users },
-    { id: 'sla', label: 'SLA & Escalations', icon: Clock },
-    ...(isParkAdmin ? [{ id: 'tenants', label: 'Tenant Benchmarks', icon: Building2 }] : []),
-    { id: 'departments', label: 'Departments', icon: Network },
-    { id: 'approvals', label: 'Approvals', icon: CheckSquare },
-    { id: 'audit', label: 'Audit Telemetry', icon: Shield },
-    { id: 'saved', label: 'Saved Reports', icon: Bookmark },
-    { id: 'schedules', label: 'Schedules', icon: Calendar }
-  ];
+  if (permLoading) {
+    return (
+      <div style={{ padding: '48px', textAlign: 'center', color: 'var(--text-muted)' }}>
+        {t('common.loading', 'Loading reporting intelligence...')}
+      </div>
+    );
+  }
+
+  if (isTenantRepUser) {
+    return (
+      <AccessDeniedPage
+        requiredPermission="Reports & BI Analytics"
+        onBack={() => navigate('/dashboard')}
+      />
+    );
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -194,10 +301,10 @@ export default function ReportsDashboardPage({ defaultTab = 'executive' }) {
       }}>
         <div>
           <h1 style={{ fontSize: 'clamp(1.3rem, 3.5vw, 1.8rem)', fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: '12px' }}>
-            Analysis & <span className="glow-text">Reporting Intelligence</span>
+            {t('reporting.title', 'Analysis & Reporting Intelligence')}
           </h1>
           <p style={{ margin: '4px 0 0', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-            Multi-tenant executive performance dashboards, operational SLA telemetry, and cross-module reporting
+            {t('reporting.subtitle', 'Multi-tenant executive performance dashboards, operational SLA telemetry, and cross-module reporting')}
           </p>
         </div>
 
@@ -214,40 +321,79 @@ export default function ReportsDashboardPage({ defaultTab = 'executive' }) {
             fontSize: '0.78rem',
             fontWeight: 700
           }}>
-            <Activity size={14} /> Live Telemetry
+            <Activity size={14} /> {t('reporting.liveTelemetry', 'Live Telemetry')}
           </span>
 
-          <ExportDropdown
-            reportType={currentTab === 'requests' ? 'REQUEST_ANALYTICS' : currentTab === 'tenants' ? 'TENANT_ANALYTICS' : currentTab === 'workload' ? 'WORKLOAD_ANALYTICS' : currentTab === 'departments' ? 'DEPARTMENT_ANALYTICS' : 'EXECUTIVE_SUMMARY'}
-            filters={filters}
-            buttonLabel="Export Active View"
-          />
+          {currentTab !== 'saved' && currentTab !== 'schedules' && (
+            <ExportDropdown
+              reportType={TAB_REPORT_TYPE_MAP[currentTab] || 'EXECUTIVE_SUMMARY'}
+              filters={filters}
+              buttonLabel={t('reporting.exportActiveView', 'Export Active View')}
+              showToast={showToast}
+            />
+          )}
         </div>
       </div>
+
+      {/* Floating Modern Toast Notification Banner */}
+      {toastMessage && (
+        <div style={{
+          position: 'fixed',
+          top: '24px',
+          right: '24px',
+          zIndex: 10000,
+          background: toastMessage.type === 'error'
+            ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.95), rgba(185, 28, 28, 0.95))'
+            : toastMessage.type === 'warning'
+            ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.95), rgba(180, 83, 9, 0.95))'
+            : 'linear-gradient(135deg, rgba(16, 185, 129, 0.95), rgba(5, 150, 105, 0.95))',
+          color: '#ffffff',
+          padding: '12px 20px',
+          borderRadius: '14px',
+          boxShadow: '0 12px 32px rgba(0, 0, 0, 0.25)',
+          fontWeight: 700,
+          fontSize: '0.88rem',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          backdropFilter: 'blur(12px)',
+          animation: 'slideDown 0.3s ease-out',
+          border: '1px solid rgba(255, 255, 255, 0.2)'
+        }}>
+          {toastMessage.type === 'error' ? <AlertCircle size={18} /> : <CheckCircle2 size={18} />}
+          <span>{toastMessage.message}</span>
+        </div>
+      )}
 
       {/* Unified Filter Bar (Hidden on Saved & Schedules tabs) */}
       {currentTab !== 'saved' && currentTab !== 'schedules' && (
         <ReportingFilterBar
           filters={filters}
-          onChange={setFilters}
+          onChange={handleFiltersChange}
           onApply={fetchData}
           onReset={() => {
             setFilters({
-              dateRange: '30D',
+              dateRange: 'ALL',
               startDate: '',
               endDate: '',
               tenantId: '',
               departmentId: '',
+              categoryId: '',
+              serviceCategoryId: '',
               priority: '',
               status: '',
               search: ''
             });
+            setPage(1);
           }}
           onSavePreset={() => setShowSavedModal(true)}
           loading={loading}
           isParkAdmin={isParkAdmin}
+          canFilterTenants={canFilterTenants}
+          canFilterDepartments={canFilterDepartments}
           tenants={tenants}
           departments={departments}
+          categories={categories}
         />
       )}
 
@@ -344,6 +490,7 @@ export default function ReportsDashboardPage({ defaultTab = 'executive' }) {
             onRunReport={handleRunSavedReport}
             onOpenCreateModal={() => setShowSavedModal(true)}
             onRefresh={fetchData}
+            showToast={showToast}
           />
         )}
 
@@ -354,6 +501,7 @@ export default function ReportsDashboardPage({ defaultTab = 'executive' }) {
             loading={loading}
             onOpenCreateModal={() => setShowScheduleModal(true)}
             onRefresh={fetchData}
+            showToast={showToast}
           />
         )}
       </div>
@@ -363,7 +511,7 @@ export default function ReportsDashboardPage({ defaultTab = 'executive' }) {
         isOpen={showSavedModal}
         onClose={() => setShowSavedModal(false)}
         activeFilters={filters}
-        reportType={currentTab.toUpperCase() + '_ANALYTICS'}
+        reportType={TAB_REPORT_TYPE_MAP[currentTab] || 'EXECUTIVE_SUMMARY'}
         onSuccess={() => {
           if (currentTab === 'saved') fetchData();
         }}

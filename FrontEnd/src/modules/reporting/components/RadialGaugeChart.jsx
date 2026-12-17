@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from '../../../i18n';
 
 export default function RadialGaugeChart({
   value = 0, // 0 to 100
@@ -8,19 +9,20 @@ export default function RadialGaugeChart({
   strokeWidth = 14,
   targetValue = 90
 }) {
+  const { t } = useTranslation();
   const normalizedValue = Math.min(Math.max(Number(value) || 0, 0), 100);
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (normalizedValue / 100) * circumference;
 
   let gaugeColor = '#10b981'; // Green
-  let statusText = 'Optimal';
+  let statusText = t('reporting.charts.optimal', 'Optimal');
   if (normalizedValue < 70) {
     gaugeColor = '#ef4444'; // Red
-    statusText = 'Critical Risk';
+    statusText = t('reporting.charts.criticalRisk', 'Critical Risk');
   } else if (normalizedValue < targetValue) {
     gaugeColor = '#f59e0b'; // Amber
-    statusText = 'At Risk';
+    statusText = t('reporting.charts.atRisk', 'At Risk');
   }
 
   return (

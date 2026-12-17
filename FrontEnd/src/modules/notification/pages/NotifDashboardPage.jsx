@@ -64,7 +64,11 @@ export default function NotifDashboardPage() {
       }
       if (remRes.status === 'fulfilled') {
         const rawRem = remRes.value.data?.data || [];
-        setRecentReminders(Array.isArray(rawRem) ? rawRem.slice(0, 4) : []);
+        const currentUserId = user?.UserID || user?.userId || user?.id;
+        const ownReminders = Array.isArray(rawRem)
+          ? rawRem.filter(r => !currentUserId || !r.CreatedBy || Number(r.CreatedBy) === Number(currentUserId))
+          : [];
+        setRecentReminders(ownReminders.slice(0, 4));
       }
     } catch (err) {
       console.error('Failed to fetch notification dashboard data:', err);
@@ -75,7 +79,7 @@ export default function NotifDashboardPage() {
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [user?.UserID, user?.userId, user?.id]);
 
   const m = metrics || {};
 

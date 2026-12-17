@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Calendar } from 'lucide-react';
+import { useTranslation } from '../../../i18n';
 import reportingApi from '../api/reportingApi';
 import { ModalCard } from '../../../components/common/ModalCard';
 import { FormField } from '../../../components/common/FormField';
@@ -10,6 +11,7 @@ export default function ScheduleReportModal({
   savedReports = [],
   onSuccess
 }) {
+  const { t } = useTranslation();
   const [scheduleName, setScheduleName] = useState('');
   const [reportType, setReportType] = useState('EXECUTIVE_SUMMARY');
   const [savedReportId, setSavedReportId] = useState('');
@@ -24,7 +26,7 @@ export default function ScheduleReportModal({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!scheduleName.trim()) {
-      setError('Please provide a schedule name.');
+      setError(t('reporting.modals.scheduleNamePlaceholder', 'Please provide a schedule name.'));
       return;
     }
 
@@ -34,7 +36,7 @@ export default function ScheduleReportModal({
       .filter((e) => e.length > 0);
 
     if (emailList.length === 0) {
-      setError('Please enter at least one recipient email address.');
+      setError(t('reporting.modals.recipientsHint', 'Please enter at least one recipient email address.'));
       return;
     }
 
@@ -65,27 +67,27 @@ export default function ScheduleReportModal({
     <ModalCard
       isOpen={isOpen}
       onClose={onClose}
-      title="Schedule Automated Report"
-      subtitle="Configure recurring email deliveries to key stakeholders"
+      title={t('reporting.modals.scheduleTitle', 'Schedule Automated Report')}
+      subtitle={t('reporting.modals.scheduleSubtitle', 'Configure recurring email deliveries to key stakeholders')}
       icon={Calendar}
       accentStrip="purple"
       maxWidth="540px"
       onSubmit={handleSubmit}
       submitting={saving}
-      submitText="Create Schedule"
-      cancelText="Cancel"
+      submitText={t('reporting.modals.createScheduleButton', 'Create Schedule')}
+      cancelText={t('reporting.modals.cancel', 'Cancel')}
       error={error}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <FormField
-          label="Schedule Name"
+          label={t('reporting.modals.scheduleName', 'Schedule Name')}
           required
           hint="Descriptive name for this recurring scheduled job"
         >
           <input
             type="text"
             required
-            placeholder="e.g. Weekly Management Operational Summary"
+            placeholder={t('reporting.modals.scheduleNamePlaceholder', 'e.g. Weekly Management Operational Summary')}
             value={scheduleName}
             onChange={(e) => setScheduleName(e.target.value)}
             className="form-control"
@@ -93,37 +95,37 @@ export default function ScheduleReportModal({
         </FormField>
 
         <div className="form-grid-2">
-          <FormField label="Report Domain">
+          <FormField label={t('reporting.modals.reportType', 'Report Domain')}>
             <select
               value={reportType}
               onChange={(e) => setReportType(e.target.value)}
               className="form-control"
             >
-              <option value="EXECUTIVE_SUMMARY">Executive Overview</option>
-              <option value="REQUEST_ANALYTICS">Issue & Request Analytics</option>
-              <option value="WORKLOAD_ANALYTICS">Technician Workload</option>
-              <option value="SLA_ANALYTICS">SLA & Breach Watch</option>
-              <option value="TENANT_ANALYTICS">Tenant Benchmarks</option>
-              <option value="DEPARTMENT_ANALYTICS">Department Efficiency</option>
+              <option value="EXECUTIVE_SUMMARY">{t('reporting.tabs.executive', 'Executive Overview')}</option>
+              <option value="REQUEST_ANALYTICS">{t('reporting.tabs.requests', 'Issue & Request Analytics')}</option>
+              <option value="WORKLOAD_ANALYTICS">{t('reporting.tabs.workload', 'Technician Workload')}</option>
+              <option value="SLA_ANALYTICS">{t('reporting.tabs.sla', 'SLA & Breach Watch')}</option>
+              <option value="TENANT_ANALYTICS">{t('reporting.tabs.tenants', 'Tenant Benchmarks')}</option>
+              <option value="DEPARTMENT_ANALYTICS">{t('reporting.tabs.departments', 'Department Efficiency')}</option>
             </select>
           </FormField>
 
-          <FormField label="Delivery Frequency">
+          <FormField label={t('reporting.modals.frequency', 'Delivery Frequency')}>
             <select
               value={frequency}
               onChange={(e) => setFrequency(e.target.value)}
               className="form-control"
             >
-              <option value="DAILY">Daily (Every Morning 08:00)</option>
-              <option value="WEEKLY">Weekly (Every Monday 08:00)</option>
-              <option value="MONTHLY">Monthly (1st of every month)</option>
+              <option value="DAILY">{t('reporting.modals.freqDaily', 'Daily Broadcast')}</option>
+              <option value="WEEKLY">{t('reporting.modals.freqWeekly', 'Weekly Summary')}</option>
+              <option value="MONTHLY">{t('reporting.modals.freqMonthly', 'Monthly Review')}</option>
               <option value="QUARTERLY">Quarterly</option>
             </select>
           </FormField>
         </div>
 
         <div className="form-grid-2">
-          <FormField label="Saved Report Template">
+          <FormField label={t('reporting.modals.savedPreset', 'Saved Report Template')}>
             <select
               value={savedReportId}
               onChange={(e) => setSavedReportId(e.target.value)}
@@ -136,7 +138,7 @@ export default function ScheduleReportModal({
             </select>
           </FormField>
 
-          <FormField label="Export Format">
+          <FormField label={t('reporting.modals.exportFormat', 'Export Format')}>
             <select
               value={format}
               onChange={(e) => setFormat(e.target.value)}
@@ -150,14 +152,14 @@ export default function ScheduleReportModal({
         </div>
 
         <FormField
-          label="Recipient Emails (Comma separated)"
+          label={t('reporting.modals.recipients', 'Recipient Emails')}
           required
-          hint="One or more valid email addresses"
+          hint={t('reporting.modals.recipientsHint', 'Comma-separated email addresses')}
         >
           <input
             type="text"
             required
-            placeholder="manager@businesspark.com, operations@businesspark.com"
+            placeholder={t('reporting.modals.recipientsPlaceholder', 'manager@company.com, ops@park.gov.et')}
             value={recipients}
             onChange={(e) => setRecipients(e.target.value)}
             className="form-control"

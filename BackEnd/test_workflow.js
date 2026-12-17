@@ -9,11 +9,11 @@ let totalTests = 0;
 function assert(condition, message) {
   totalTests++;
   if (!condition) {
-    console.error(`❌ FAILED: ${message}`);
+    console.error(`FAILED: ${message}`);
     throw new Error(`Assertion failed: ${message}`);
   }
   passedTests++;
-  console.log(`✅ PASSED: ${message}`);
+  console.log(`PASSED: ${message}`);
 }
 
 async function runTests() {
@@ -35,7 +35,7 @@ async function runTests() {
   // TEST 1: ROUTINE REQUEST WORKFLOW (1-Stage Department Manager Approval)
   // -------------------------------------------------------------------------
   console.log('--- TEST 1: Routine Request (1-Stage Approval -> Assign -> Resolve -> Close) ---');
-  
+
   // Requester (UserID: 4, Marta Tesfaye) submits a routine request
   const routineIssue = await issueRequestService.createIssue({
     TenantID: 1,
@@ -125,7 +125,7 @@ async function runTests() {
   assert(closedIssue.StatusCode === 'CLOSED', 'IssueRequest status transitioned to CLOSED');
 
   console.log('\n--- TEST 2: High-Impact Request (Conditional Multi-Level Approval: Dept Manager + Park Admin) ---');
-  
+
   // Requester submits high-impact request (CRITICAL priority, Cost: 25,000, Major Incident)
   const criticalIssue = await issueRequestService.createIssue({
     TenantID: 1,
@@ -224,7 +224,7 @@ async function runTests() {
   assert(teamAssignedIssue.StatusCode === 'ASSIGNED', 'IssueRequest transitioned to ASSIGNED to technical team');
 
   console.log('\n--- TEST 3: Rejection Scenario ---');
-  
+
   const rejectIssue = await issueRequestService.createIssue({
     TenantID: 1,
     ServiceID: 1,
@@ -237,7 +237,7 @@ async function runTests() {
   }, 3);
 
   const rejectApproval = await approvalService.getApprovalByRequestId(rejectIssue.IssueRequestID);
-  
+
   // Department Manager rejects request
   const rejectedWorkflow = await approvalService.submitDecision({
     ApprovalID: rejectApproval.ApprovalID,
@@ -252,7 +252,7 @@ async function runTests() {
   assert(cancelledIssue.CancellationReason.includes('Expenditure outside tenant lease agreement'), 'Cancellation reason recorded in issue');
 
   console.log('\n--- TEST 4: Cross-Department Assignment & Security Validation ---');
-  
+
   // Create an approved issue in Department 1
   const testSecIssue = await issueRequestService.createIssue({
     TenantID: 1,
@@ -302,7 +302,7 @@ async function runTests() {
   console.log('\n================================================================');
   console.log(`🎉 ALL ${passedTests}/${totalTests} WORKFLOW TESTS PASSED SUCCESSFULLY!`);
   console.log('================================================================');
-  
+
   process.exit(0);
 }
 

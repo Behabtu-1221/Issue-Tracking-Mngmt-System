@@ -15,10 +15,14 @@ export const OFFICE_AVAILABILITY_STATUSES = [
 ];
 
 export const ZONE_TYPES = [
-  { value: 'GREEN_ZONE', label: 'Green Park / Garden' },
-  { value: 'PARKING_LOT', label: 'Parking Lot' },
+  { value: 'COMMERCIAL', label: 'Commercial & Office Plaza' },
+  { value: 'DATA_CENTER', label: 'Data Center & High-Tech Yard' },
+  { value: 'CAMPUS', label: 'Campus Core & Boulevard' },
+  { value: 'GREEN_ZONE', label: 'Green Park & Garden' },
+  { value: 'PARKING_LOT', label: 'Parking Lot & Fleet Bay' },
   { value: 'SECURITY_OFFICE', label: 'Security & Access Post' },
-  { value: 'UTILITY_ROOM', label: 'Utility / Technical Room' }
+  { value: 'UTILITY_ROOM', label: 'Utility / Technical Substation' },
+  { value: 'OPERATIONAL', label: 'Operational & Service Zone' }
 ];
 
 export const LOCATION_TYPES = [

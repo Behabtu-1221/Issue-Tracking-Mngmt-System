@@ -60,6 +60,16 @@ export const serviceCategoryMappingService = {
       CreatedBy: Number(actorId)
     });
 
+    // Sync ServiceCategory.DepartmentID for dual redundancy
+    try {
+      await query(
+        `UPDATE ServiceCategory SET DepartmentID = ? WHERE ServiceCategoryID = ?`,
+        [Number(data.DepartmentID), Number(data.ServiceCategoryID)]
+      );
+    } catch (syncErr) {
+      console.warn('ServiceCategory dept sync notice:', syncErr.message);
+    }
+
     return serviceCategoryMappingRepository.findById(newId);
   },
 
@@ -99,6 +109,19 @@ export const serviceCategoryMappingService = {
       ModifiedBy: Number(actorId)
     });
 
+    // Sync ServiceCategory.DepartmentID for dual redundancy
+    try {
+      const catId = data.ServiceCategoryID || existing.ServiceCategoryID;
+      const finalDeptId = (data.IsActive === 0 || (data.IsActive === undefined && existing.IsActive === 0))
+        ? null
+        : (data.DepartmentID ? Number(data.DepartmentID) : Number(existing.DepartmentID));
+      if (catId) {
+        await query(`UPDATE ServiceCategory SET DepartmentID = ? WHERE ServiceCategoryID = ?`, [finalDeptId, catId]);
+      }
+    } catch (syncErr) {
+      console.warn('ServiceCategory dept sync notice on update:', syncErr.message);
+    }
+
     return updated;
   },
 
@@ -113,9 +136,18 @@ export const serviceCategoryMappingService = {
    * Soft delete a category mapping.
    */
   async deleteMapping(id, actor) {
-    await this.getMappingById(id);
+    const existing = await this.getMappingById(id);
     const actorId = actor?.userId || actor?.UserID || 1;
     await serviceCategoryMappingRepository.softDelete(id, Number(actorId));
+
+    try {
+      if (existing?.ServiceCategoryID) {
+        await query(`UPDATE ServiceCategory SET DepartmentID = NULL WHERE ServiceCategoryID = ?`, [existing.ServiceCategoryID]);
+      }
+    } catch (delSyncErr) {
+      console.warn('ServiceCategory dept sync notice on delete:', delSyncErr.message);
+    }
+
     return { message: 'Service category department mapping removed successfully' };
   }
 };

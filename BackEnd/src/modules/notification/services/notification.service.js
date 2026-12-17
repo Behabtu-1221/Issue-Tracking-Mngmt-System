@@ -7,8 +7,8 @@ import AppError from '../../../shared/errors/AppError.js';
 let isWorkerRunning = false;
 
 export const notificationService = {
-  async getOverviewMetrics() {
-    return await notificationRepository.getOverviewMetrics();
+  async getOverviewMetrics(userId = null) {
+    return await notificationRepository.getOverviewMetrics(userId);
   },
 
   /**
@@ -730,20 +730,32 @@ export const notificationService = {
   },
 
   async getReminders(filters = {}) {
+    if (!filters.userId) {
+      throw new AppError('Session user ID is required to fetch reminders', 401);
+    }
     return await notificationRepository.getReminders(filters);
   },
 
   async createReminder(data) {
+    if (!data.CreatedBy) {
+      throw new AppError('Session user ID is required to schedule a reminder', 401);
+    }
     if (!data.Title || !data.ReminderDateTime) {
       throw new AppError('Title and ReminderDateTime are required', 400);
     }
     const id = await notificationRepository.createReminder(data);
-    const reminders = await notificationRepository.getReminders();
+    const reminders = await notificationRepository.getReminders({ userId: data.CreatedBy });
     return reminders.find(r => r.NotificationReminderID === id);
   },
 
-  async completeReminder(id) {
-    await notificationRepository.completeReminder(id);
+  async completeReminder(id, userId) {
+    if (!userId) {
+      throw new AppError('Session user ID is required to complete a reminder', 401);
+    }
+    const updated = await notificationRepository.completeReminder(id, userId);
+    if (!updated) {
+      throw new AppError('Scheduled reminder not found for current user session', 404);
+    }
     return { id, status: 'COMPLETED' };
   },
 

@@ -12,6 +12,7 @@ import ConfirmDialogModal from '../../../components/common/ConfirmDialogModal';
 import AlertDialogModal from '../../../components/common/AlertDialogModal';
 import { FormField } from '../../../components/common/FormField';
 import { ActionButton } from '../../../components/common/ActionButton';
+import { SelectDropdown } from '../../../components/common/SelectDropdown';
 
 export default function AnnouncementsTab() {
   const { user, isParkAdmin, isCompanyAdmin, hasPermission } = usePermissionContext();
@@ -195,63 +196,63 @@ export default function AnnouncementsTab() {
     const priority = (p || '').toUpperCase();
     const t = (title || '').toUpperCase();
     if (priority === 'CRITICAL' || t.includes('EMERGENCY') || t.includes('CRITICAL')) {
-      return { label: 'CRITICAL', color: '#ef4444', bg: 'rgba(239, 68, 68, 0.15)', border: 'rgba(239, 68, 68, 0.3)' };
+      return { label: 'CRITICAL', color: 'var(--color-error)', bg: 'var(--color-error-bg)', border: 'var(--color-error-border)' };
     }
     if (priority === 'HIGH' || t.includes('URGENT')) {
-      return { label: 'IMPORTANT', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.15)', border: 'rgba(245, 158, 11, 0.3)' };
+      return { label: 'IMPORTANT', color: 'var(--color-warning)', bg: 'var(--color-warning-bg)', border: 'var(--color-warning-border)' };
     }
     if (priority === 'INFO' || t.includes('NOTICE')) {
-      return { label: 'INFO', color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.15)', border: 'rgba(56, 189, 248, 0.3)' };
+      return { label: 'INFO', color: 'var(--color-info)', bg: 'var(--color-info-bg)', border: 'var(--color-info-border)' };
     }
-    return { label: 'GENERAL', color: '#818cf8', bg: 'rgba(99, 102, 241, 0.15)', border: 'rgba(99, 102, 241, 0.3)' };
+    return { label: 'GENERAL', color: 'var(--color-primary)', bg: 'var(--color-primary-subtle)', border: 'var(--color-primary-border)' };
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* ── Emergency Broadcast Alert (if critical announcement exists) ── */}
       {criticalAnnouncements.length > 0 && (
         <div style={{
-          padding: '16px 20px', borderRadius: '16px',
-          background: 'linear-gradient(135deg, rgba(239,68,68,0.2) 0%, rgba(220,38,38,0.1) 100%)',
-          border: '1.5px solid rgba(239,68,68,0.4)',
-          boxShadow: '0 0 25px rgba(239,68,68,0.2)',
+          padding: '16px 20px', borderRadius: '14px',
+          background: 'var(--color-error-bg)',
+          border: '1px solid var(--color-error-border)',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           flexWrap: 'wrap', gap: '14px'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0, flex: '1 1 260px' }}>
             <div style={{
-              padding: '10px', borderRadius: '12px', background: 'rgba(239,68,68,0.25)',
-              color: '#f87171', display: 'flex', alignItems: 'center'
+              padding: '10px', borderRadius: '11px', background: 'var(--color-surface)',
+              border: '1px solid var(--color-error-border)',
+              color: 'var(--color-error)', display: 'flex', alignItems: 'center', flexShrink: 0
             }}>
-              <Flame size={22} />
+              <Flame size={20} />
             </div>
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div style={{
                 display: 'flex', alignItems: 'center', gap: '8px',
-                fontSize: '0.75rem', fontWeight: 800, color: '#fca5a5', textTransform: 'uppercase'
+                fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-error)', textTransform: 'uppercase', letterSpacing: '0.04em'
               }}>
                 <span style={{
-                  width: '8px', height: '8px', borderRadius: '50%', background: '#ef4444',
-                  boxShadow: '0 0 10px #ef4444', display: 'inline-block'
+                  width: '8px', height: '8px', borderRadius: '50%', background: 'var(--color-error)',
+                  display: 'inline-block'
                 }} />
-                Urgent Priority Notice Active
+                Urgent Notice Active
               </div>
-              <div style={{ fontWeight: 800, fontSize: '1rem', color: '#ffffff', marginTop: '2px' }}>
+              <div style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--color-text)', marginTop: '2px', fontFamily: "'Outfit', sans-serif" }}>
                 {criticalAnnouncements[0].Title}
               </div>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={() => setSelectedAnnouncement(criticalAnnouncements[0])}
             style={{
-              padding: '8px 16px', borderRadius: '10px',
-              background: '#ef4444', color: '#ffffff', border: 'none',
-              fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer',
-              boxShadow: '0 4px 12px rgba(239,68,68,0.4)'
+              padding: '9px 16px', borderRadius: '10px',
+              background: 'var(--color-error)', color: '#ffffff', border: 'none',
+              fontWeight: 600, fontSize: '0.875rem', cursor: 'pointer', flexShrink: 0
             }}
           >
-            Review Emergency Alert
+            Review Notice
           </button>
         </div>
       )}
@@ -259,30 +260,28 @@ export default function AnnouncementsTab() {
       {/* ── Action & Filter Bar ── */}
       <div style={{
         display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-        flexWrap: 'wrap', gap: '16px'
+        flexWrap: 'wrap', gap: '14px'
       }}>
         {/* Search */}
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: '8px',
-          padding: '10px 16px', borderRadius: '12px',
-          background: 'var(--bg-secondary)', border: '1px solid var(--glass-border)',
-          width: '100%', maxWidth: '380px'
-        }}>
-          <Search size={16} color="var(--text-muted)" />
+        <div style={{ position: 'relative', width: '100%', maxWidth: '380px' }}>
+          <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)', pointerEvents: 'none' }} />
           <input
             type="text"
+            className="enterprise-input search-input"
             placeholder="Search announcements, author, content..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              flex: 1, border: 'none', background: 'transparent',
-              color: 'var(--text-primary)', fontSize: '0.88rem', outline: 'none'
-            }}
+            style={{ width: '100%', paddingLeft: '36px', paddingRight: searchQuery ? '34px' : '14px', fontSize: '0.875rem' }}
           />
           {searchQuery && (
             <button
+              type="button"
               onClick={() => setSearchQuery('')}
-              style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+              aria-label="Clear search"
+              style={{
+                position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)',
+                background: 'none', border: 'none', color: 'var(--color-text-muted)', cursor: 'pointer'
+              }}
             >
               ✕
             </button>
@@ -290,32 +289,25 @@ export default function AnnouncementsTab() {
         </div>
 
         {/* Actions (Create + Refresh) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <button
+            type="button"
             onClick={loadAnnouncements}
             disabled={loading}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '6px',
-              padding: '10px 16px', borderRadius: '12px',
-              background: 'var(--bg-secondary)', border: '1px solid var(--glass-border)',
-              color: 'var(--text-secondary)', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer'
-            }}
+            className="btn btn-secondary"
+            style={{ minHeight: '40px', padding: '0 16px', fontSize: '0.875rem', gap: '6px' }}
           >
             <RefreshCw size={15} className={loading ? 'spin' : ''} /> Refresh
           </button>
 
           {canPublish && (
             <button
+              type="button"
               onClick={() => setShowModal(true)}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: '8px',
-                padding: '10px 20px', borderRadius: '12px',
-                background: 'var(--accent-gradient)', color: '#ffffff',
-                border: 'none', fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer',
-                boxShadow: '0 4px 15px rgba(99, 102, 241, 0.35)'
-              }}
+              className="btn btn-primary"
+              style={{ minHeight: '40px', padding: '0 18px', fontSize: '0.875rem', gap: '8px' }}
             >
-              <Plus size={18} /> Publish Announcement
+              <Plus size={17} /> Publish Announcement
             </button>
           )}
         </div>
@@ -332,15 +324,16 @@ export default function AnnouncementsTab() {
           const isSelected = selectedCategory === cat.id;
           return (
             <button
+              type="button"
               key={cat.id}
               onClick={() => setSelectedCategory(cat.id)}
               style={{
-                padding: '6px 14px', borderRadius: '16px', border: '1px solid',
-                fontSize: '0.8rem', fontWeight: isSelected ? 700 : 500,
-                cursor: 'pointer', transition: 'all 0.15s ease',
-                background: isSelected ? 'var(--accent-gradient)' : 'var(--bg-secondary)',
-                borderColor: isSelected ? 'transparent' : 'var(--glass-border)',
-                color: isSelected ? '#ffffff' : 'var(--text-secondary)'
+                padding: '7px 14px', borderRadius: '999px', border: '1px solid',
+                fontSize: '0.8125rem', fontWeight: isSelected ? 600 : 500,
+                cursor: 'pointer', transition: 'all 0.16s ease',
+                background: isSelected ? 'var(--color-primary)' : 'var(--color-surface)',
+                borderColor: isSelected ? 'var(--color-primary)' : 'var(--color-border)',
+                color: isSelected ? '#ffffff' : 'var(--color-text-secondary)'
               }}
             >
               {cat.label}
@@ -351,34 +344,35 @@ export default function AnnouncementsTab() {
 
       {/* ── Announcements Grid ── */}
       {loading && safeList.length === 0 ? (
-        <div style={{ padding: '60px', textAlign: 'center', color: 'var(--text-muted)' }}>
-          Loading broadcast announcements...
+        <div className="req-composer-card" style={{ padding: '56px', textAlign: 'center', color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+          Loading announcements...
         </div>
       ) : filteredAnnouncements.length === 0 ? (
-        <div className="glass-panel" style={{
-          padding: '60px 20px', textAlign: 'center', borderRadius: '20px',
+        <div className="req-composer-card" style={{
+          padding: '56px 20px', textAlign: 'center',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center'
         }}>
           <div style={{
-            padding: '18px', borderRadius: '50%', background: 'rgba(245, 158, 11, 0.1)',
-            color: '#f59e0b', marginBottom: '14px'
+            padding: '16px', borderRadius: '50%', background: 'var(--color-warning-bg)',
+            border: '1px solid var(--color-warning-border)',
+            color: 'var(--color-warning)', marginBottom: '14px'
           }}>
-            <Megaphone size={36} />
+            <Megaphone size={32} />
           </div>
-          <div style={{ fontWeight: 800, fontSize: '1.1rem', color: 'var(--text-primary)' }}>
+          <div style={{ fontWeight: 700, fontSize: '1.0625rem', color: 'var(--color-text)', fontFamily: "'Outfit', sans-serif" }}>
             {searchQuery ? 'No matching announcements' : 'No announcements published'}
           </div>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '6px', maxWidth: '360px' }}>
+          <div style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)', marginTop: '6px', maxWidth: '380px' }}>
             {canPublish
-              ? 'Publish a park-wide or tenant-specific announcement to broadcast critical updates.'
-              : 'There are currently no active broadcast notices for your campus.'}
+              ? 'Publish a park-wide or tenant-specific announcement to share operational updates.'
+              : 'There are currently no active notices for your campus.'}
           </div>
         </div>
       ) : (
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))',
-          gap: '20px'
+          gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))',
+          gap: '16px'
         }}>
           {filteredAnnouncements.map((a) => {
             const badge = getPriorityBadge(a.Priority, a.Title);
@@ -388,44 +382,34 @@ export default function AnnouncementsTab() {
               <div
                 key={a.AnnouncementID}
                 onClick={() => setSelectedAnnouncement(a)}
-                className="glass-panel"
+                className="req-composer-card transition-all"
                 style={{
-                  padding: '22px', borderRadius: '18px',
+                  padding: '20px',
                   display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-                  border: '1px solid var(--glass-border)', background: 'var(--glass-bg)',
-                  cursor: 'pointer', transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
-                  position: 'relative'
-                }}
-                onMouseEnter={e => {
-                  e.currentTarget.style.borderColor = 'rgba(99, 102, 241, 0.4)';
-                  e.currentTarget.style.transform = 'translateY(-3px)';
-                  e.currentTarget.style.boxShadow = '0 12px 30px rgba(0, 0, 0, 0.25)';
-                }}
-                onMouseLeave={e => {
-                  e.currentTarget.style.borderColor = 'var(--glass-border)';
-                  e.currentTarget.style.transform = 'translateY(0)';
-                  e.currentTarget.style.boxShadow = 'none';
+                  cursor: 'pointer', position: 'relative'
                 }}
               >
                 <div>
                   {/* Top Tags: Priority + Target Scope */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', gap: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                       <span style={{
-                        padding: '3px 8px', borderRadius: '6px', fontSize: '0.7rem',
-                        fontWeight: 800, color: badge.color, background: badge.bg,
+                        padding: '3px 9px', borderRadius: '6px', fontSize: '0.75rem',
+                        fontWeight: 700, color: badge.color, background: badge.bg,
                         border: `1px solid ${badge.border}`
                       }}>
                         {badge.label}
                       </span>
 
                       <span style={{
-                        padding: '3px 8px', borderRadius: '6px', fontSize: '0.7rem',
-                        fontWeight: 600, color: isParkWide ? '#38bdf8' : '#a78bfa',
-                        background: isParkWide ? 'rgba(56, 189, 248, 0.12)' : 'rgba(167, 139, 250, 0.12)',
+                        padding: '3px 9px', borderRadius: '6px', fontSize: '0.75rem',
+                        fontWeight: 600,
+                        color: isParkWide ? 'var(--color-info)' : 'var(--color-primary)',
+                        background: isParkWide ? 'var(--color-info-bg)' : 'var(--color-primary-subtle)',
+                        border: `1px solid ${isParkWide ? 'var(--color-info-border)' : 'var(--color-primary-border)'}`,
                         display: 'inline-flex', alignItems: 'center', gap: '4px'
                       }}>
-                        {isParkWide ? <Globe size={11} /> : <Building2 size={11} />}
+                        {isParkWide ? <Globe size={12} /> : <Building2 size={12} />}
                         {isParkWide ? 'Park-Wide' : (a.TargetTenantName || 'Tenant Target')}
                       </span>
                     </div>
@@ -441,16 +425,16 @@ export default function AnnouncementsTab() {
 
                   {/* Title */}
                   <h3 style={{
-                    margin: '0 0 10px 0', fontSize: '1.08rem', fontWeight: 800,
-                    color: 'var(--text-primary)', lineHeight: 1.4
+                    margin: '0 0 8px 0', fontSize: '1.0625rem', fontWeight: 700,
+                    color: 'var(--color-text)', lineHeight: 1.4, fontFamily: "'Outfit', sans-serif"
                   }}>
                     {a.Title}
                   </h3>
 
                   {/* Body Preview */}
                   <p style={{
-                    margin: '0 0 18px 0', fontSize: '0.86rem', color: 'var(--text-secondary)',
-                    lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 3,
+                    margin: '0 0 18px 0', fontSize: '0.875rem', color: 'var(--color-text-secondary)',
+                    lineHeight: 1.55, display: '-webkit-box', WebkitLineClamp: 3,
                     WebkitBoxOrient: 'vertical', overflow: 'hidden'
                   }}>
                     {a.Message}
@@ -459,24 +443,25 @@ export default function AnnouncementsTab() {
 
                 {/* Footer: Author & Date */}
                 <div style={{
-                  paddingTop: '14px', borderTop: '1px solid var(--glass-border)',
+                  paddingTop: '14px', borderTop: '1px solid var(--color-border-subtle)',
                   display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                  fontSize: '0.75rem', color: 'var(--text-muted)'
+                  fontSize: '0.8125rem', color: 'var(--color-text-muted)', gap: '8px', flexWrap: 'wrap'
                 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <div style={{
-                      width: '22px', height: '22px', borderRadius: '50%',
-                      background: 'rgba(99,102,241,0.2)', color: 'var(--accent-primary)',
+                      width: '24px', height: '24px', borderRadius: '50%',
+                      background: 'var(--color-primary-subtle)', color: 'var(--color-primary)',
+                      border: '1px solid var(--color-primary-border)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      fontWeight: 800, fontSize: '0.65rem'
+                      fontWeight: 700, fontSize: '0.75rem'
                     }}>
                       {(a.AuthorName || 'A')[0]}
                     </div>
                     <span>{a.AuthorName || 'Park Operations'}</span>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Clock size={12} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                    <Clock size={13} />
                     <span>{formatDate(a.CreatedDate)}</span>
                   </div>
                 </div>
@@ -488,68 +473,79 @@ export default function AnnouncementsTab() {
 
       {/* ── Modal 1: Read Full Announcement Modal ── */}
       {selectedAnnouncement && (
-        <div 
+        <div
           onClick={() => setSelectedAnnouncement(null)}
           style={{
             position: 'fixed', inset: 0, zIndex: 9999,
-            background: 'var(--modal-backdrop, rgba(16, 20, 24, 0.78))', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)',
+            background: 'var(--modal-backdrop, rgba(16, 20, 24, 0.72))', backdropFilter: 'blur(8px)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px'
           }}
         >
-          <div 
+          <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="announcement-detail-title"
-            className="modal-card accent-strip-brand enterprise-card"
+            className="modal-card req-composer-card"
             style={{
-              width: '100%', maxWidth: '640px', background: 'var(--bg-secondary)',
-              borderRadius: 'var(--border-radius-lg, 18px)', border: '1px solid var(--glass-border-accent)',
-              padding: '28px', boxShadow: 'var(--modal-shadow, 0 25px 60px rgba(0,0,0,0.5))',
+              width: '100%', maxWidth: '640px', background: 'var(--color-surface)',
+              borderRadius: '16px', border: '1px solid var(--color-border)',
+              padding: '28px', boxShadow: 'var(--shadow-lg)',
               maxHeight: '90vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', position: 'relative'
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                {(() => {
+                  const b = getPriorityBadge(selectedAnnouncement.Priority, selectedAnnouncement.Title);
+                  return (
+                    <span style={{
+                      padding: '4px 10px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 700,
+                      color: b.color, background: b.bg, border: `1px solid ${b.border}`
+                    }}>
+                      {b.label}
+                    </span>
+                  );
+                })()}
                 <span style={{
-                  padding: '4px 10px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 800,
-                  ...getPriorityBadge(selectedAnnouncement.Priority, selectedAnnouncement.Title)
+                  padding: '4px 10px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 600,
+                  background: 'var(--color-info-bg)', color: 'var(--color-info)', border: '1px solid var(--color-info-border)'
                 }}>
-                  {selectedAnnouncement.Priority || 'GENERAL'}
-                </span>
-                <span style={{
-                  padding: '4px 10px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 600,
-                  background: 'rgba(56, 189, 248, 0.12)', color: '#38bdf8'
-                }}>
-                  {selectedAnnouncement.TargetTenantName ? `🏢 ${selectedAnnouncement.TargetTenantName}` : '🌐 Park-Wide Broadcast'}
+                  {selectedAnnouncement.TargetTenantName ? selectedAnnouncement.TargetTenantName : 'Park-Wide Notice'}
                 </span>
               </div>
               <button
+                type="button"
                 onClick={() => setSelectedAnnouncement(null)}
+                aria-label="Close modal"
                 style={{
-                  background: 'none', border: 'none', color: 'var(--text-muted)',
-                  cursor: 'pointer', fontSize: '1.2rem', padding: '4px'
+                  background: 'none', border: 'none', color: 'var(--color-text-muted)',
+                  cursor: 'pointer', fontSize: '1.15rem', padding: '4px'
                 }}
               >
                 ✕
               </button>
             </div>
 
-            <h2 style={{ margin: '0 0 12px 0', fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+            <h2 id="announcement-detail-title" style={{ margin: '0 0 12px 0', fontSize: '1.375rem', fontWeight: 700, color: 'var(--color-text)', fontFamily: "'Outfit', sans-serif" }}>
               {selectedAnnouncement.Title}
             </h2>
 
             <div style={{
-              display: 'flex', alignItems: 'center', gap: '16px',
-              fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '20px',
-              paddingBottom: '14px', borderBottom: '1px solid var(--glass-border)'
+              display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap',
+              fontSize: '0.8125rem', color: 'var(--color-text-muted)', marginBottom: '20px',
+              paddingBottom: '14px', borderBottom: '1px solid var(--color-border-subtle)'
             }}>
-              <span>👤 Published by <strong>{selectedAnnouncement.AuthorName || 'Park Operations'}</strong></span>
-              <span>📅 {formatDate(selectedAnnouncement.CreatedDate)}</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                <User size={14} /> Published by <strong style={{ color: 'var(--color-text)' }}>{selectedAnnouncement.AuthorName || 'Park Operations'}</strong>
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                <Calendar size={14} /> {formatDate(selectedAnnouncement.CreatedDate)}
+              </span>
             </div>
 
             <div style={{
-              fontSize: '0.94rem', color: 'var(--text-primary)', lineHeight: 1.7,
+              fontSize: '0.9375rem', color: 'var(--color-text)', lineHeight: 1.7,
               whiteSpace: 'pre-wrap', marginBottom: '24px'
             }}>
               {selectedAnnouncement.Message}
@@ -557,12 +553,10 @@ export default function AnnouncementsTab() {
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
               <button
+                type="button"
                 onClick={() => setSelectedAnnouncement(null)}
-                style={{
-                  padding: '10px 20px', borderRadius: '10px',
-                  background: 'var(--accent-gradient)', border: 'none',
-                  color: '#ffffff', fontWeight: 700, fontSize: '0.88rem', cursor: 'pointer'
-                }}
+                className="btn btn-primary"
+                style={{ minHeight: '40px', padding: '0 20px', fontSize: '0.875rem' }}
               >
                 Close Notice
               </button>
@@ -573,41 +567,43 @@ export default function AnnouncementsTab() {
 
       {/* ── Modal 2: Publish Broadcast Announcement Modal (Admin/Manager) ── */}
       {showModal && canPublish && (
-        <div 
+        <div
           onClick={() => setShowModal(false)}
           style={{
             position: 'fixed', inset: 0, zIndex: 9999,
-            background: 'var(--modal-backdrop, rgba(16, 20, 24, 0.78))', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)',
+            background: 'var(--modal-backdrop, rgba(16, 20, 24, 0.72))', backdropFilter: 'blur(8px)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px'
           }}
         >
-          <div 
+          <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="announcement-publish-title"
-            className="modal-card accent-strip-brand enterprise-card"
+            className="modal-card req-composer-card"
             style={{
-              width: '100%', maxWidth: '580px', background: 'var(--bg-secondary)',
-              borderRadius: 'var(--border-radius-lg, 18px)', border: '1px solid var(--glass-border-accent)',
-              padding: '28px', boxShadow: 'var(--modal-shadow, 0 25px 60px rgba(0,0,0,0.5))',
+              width: '100%', maxWidth: '580px', background: 'var(--color-surface)',
+              borderRadius: '16px', border: '1px solid var(--color-border)',
+              padding: '28px', boxShadow: 'var(--shadow-lg)',
               maxHeight: '90vh', overflowY: 'auto', position: 'relative'
             }}
             onClick={(e) => e.stopPropagation()}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                  Publish Broadcast Notice
+                <h3 id="announcement-publish-title" style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700, color: 'var(--color-text)', fontFamily: "'Outfit', sans-serif" }}>
+                  Publish Announcement
                 </h3>
-                <p style={{ margin: '4px 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                  Broadcast an announcement to park-wide campuses or target a specific tenant company.
+                <p style={{ margin: '4px 0 0', fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>
+                  Broadcast a notice park-wide or to a specific tenant company.
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setShowModal(false)}
+                aria-label="Close dialog"
                 style={{
-                  background: 'none', border: 'none', color: 'var(--text-muted)',
-                  cursor: 'pointer', fontSize: '1.2rem'
+                  background: 'none', border: 'none', color: 'var(--color-text-muted)',
+                  cursor: 'pointer', fontSize: '1.15rem'
                 }}
               >
                 ✕
@@ -622,58 +618,45 @@ export default function AnnouncementsTab() {
                 required
                 icon={Megaphone}
                 error={formErrors.Title}
-                helpText="Short and clear headline (e.g., Scheduled Power Maintenance on Block B)"
               >
                 <input
                   id="Title"
                   type="text"
+                  className="enterprise-input"
                   placeholder="e.g. Campus Water Line Repair Scheduled"
                   value={form.Title}
                   onChange={(e) => setForm({ ...form, Title: e.target.value })}
-                  style={{
-                    width: '100%', padding: '11px 14px', borderRadius: '10px',
-                    background: 'var(--bg-tertiary)', border: '1px solid var(--glass-border)',
-                    color: 'var(--text-primary)', fontSize: '0.88rem', outline: 'none'
-                  }}
                 />
               </FormField>
 
               {/* Priority & Category Grid */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
                 <FormField label="Priority Level" id="Priority" icon={Flame}>
-                  <select
+                  <SelectDropdown
                     id="Priority"
                     value={form.Priority}
-                    onChange={(e) => setForm({ ...form, Priority: e.target.value })}
-                    style={{
-                      width: '100%', padding: '11px 14px', borderRadius: '10px',
-                      background: 'var(--bg-tertiary)', border: '1px solid var(--glass-border)',
-                      color: 'var(--text-primary)', fontSize: '0.88rem', outline: 'none'
-                    }}
-                  >
-                    <option value="NORMAL">Normal / General</option>
-                    <option value="HIGH">High / Important</option>
-                    <option value="CRITICAL">Critical / Emergency</option>
-                    <option value="INFO">Informational Only</option>
-                  </select>
+                    onChange={(val) => setForm({ ...form, Priority: val })}
+                    options={[
+                      { value: 'NORMAL', label: 'Normal / General', dotColor: 'var(--color-primary)' },
+                      { value: 'HIGH', label: 'High / Important', dotColor: 'var(--color-warning)' },
+                      { value: 'CRITICAL', label: 'Critical / Emergency', dotColor: 'var(--color-error)' },
+                      { value: 'INFO', label: 'Informational Only', dotColor: 'var(--color-info)' }
+                    ]}
+                  />
                 </FormField>
 
                 <FormField label="Category Type" id="Category" icon={Layers}>
-                  <select
+                  <SelectDropdown
                     id="Category"
                     value={form.Category}
-                    onChange={(e) => setForm({ ...form, Category: e.target.value })}
-                    style={{
-                      width: '100%', padding: '11px 14px', borderRadius: '10px',
-                      background: 'var(--bg-tertiary)', border: '1px solid var(--glass-border)',
-                      color: 'var(--text-primary)', fontSize: '0.88rem', outline: 'none'
-                    }}
-                  >
-                    <option value="GENERAL">General Operations</option>
-                    <option value="MAINTENANCE">Facilities Maintenance</option>
-                    <option value="SAFETY">Safety & Security</option>
-                    <option value="POLICY">Policy & Administrative</option>
-                  </select>
+                    onChange={(val) => setForm({ ...form, Category: val })}
+                    options={[
+                      { value: 'GENERAL', label: 'General Operations' },
+                      { value: 'MAINTENANCE', label: 'Facilities Maintenance' },
+                      { value: 'SAFETY', label: 'Safety & Security' },
+                      { value: 'POLICY', label: 'Policy & Administrative' }
+                    ]}
+                  />
                 </FormField>
               </div>
 
@@ -682,25 +665,20 @@ export default function AnnouncementsTab() {
                 label="Target Audience Scope"
                 id="TargetTenantID"
                 icon={Globe}
-                helpText="Broadcast to all campus occupants or restrict notice to a specific tenant."
               >
-                <select
+                <SelectDropdown
                   id="TargetTenantID"
                   value={form.TargetTenantID}
-                  onChange={(e) => setForm({ ...form, TargetTenantID: e.target.value })}
-                  style={{
-                    width: '100%', padding: '11px 14px', borderRadius: '10px',
-                    background: 'var(--bg-tertiary)', border: '1px solid var(--glass-border)',
-                    color: 'var(--text-primary)', fontSize: '0.88rem', outline: 'none'
-                  }}
-                >
-                  <option value="">🌐 Global (Park-Wide to All Campuses & Tenants)</option>
-                  {tenants.map(t => (
-                    <option key={t.TenantID} value={t.TenantID}>
-                      🏢 Specific Tenant: {t.CompanyName} ({t.TenantCode || 'TNT'})
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setForm({ ...form, TargetTenantID: val || '' })}
+                  searchable={tenants.length > 6}
+                  options={[
+                    { value: '', label: 'Global (Park-Wide to All Campuses & Tenants)' },
+                    ...tenants.map(t => ({
+                      value: String(t.TenantID),
+                      label: `${t.CompanyName} (${t.TenantCode || 'TNT'})`
+                    }))
+                  ]}
+                />
               </FormField>
 
               {/* Message Content */}
@@ -710,47 +688,35 @@ export default function AnnouncementsTab() {
                 required
                 icon={Send}
                 error={formErrors.Message}
-                helpText="Detail instructions, affected services, impact timelines, and emergency contacts."
               >
                 <textarea
                   id="Message"
                   rows={5}
+                  className="enterprise-input"
                   placeholder="Write complete notice details, timeline, and action items..."
                   value={form.Message}
                   onChange={(e) => setForm({ ...form, Message: e.target.value })}
-                  style={{
-                    width: '100%', padding: '12px 14px', borderRadius: '10px',
-                    background: 'var(--bg-tertiary)', border: '1px solid var(--glass-border)',
-                    color: 'var(--text-primary)', fontSize: '0.88rem', outline: 'none',
-                    resize: 'vertical', minHeight: '110px'
-                  }}
+                  style={{ resize: 'vertical', minHeight: '110px' }}
                 />
               </FormField>
 
               {/* Buttons */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  style={{
-                    padding: '10px 18px', borderRadius: '10px',
-                    background: 'transparent', border: '1px solid var(--glass-border)',
-                    color: 'var(--text-secondary)', cursor: 'pointer', fontWeight: 600
-                  }}
+                  className="btn btn-secondary"
+                  style={{ minHeight: '40px', padding: '0 18px', fontSize: '0.875rem' }}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  style={{
-                    padding: '10px 22px', borderRadius: '10px',
-                    background: 'var(--accent-gradient)', border: 'none',
-                    color: '#ffffff', fontWeight: 700, cursor: 'pointer',
-                    boxShadow: '0 4px 15px rgba(99, 102, 241, 0.35)'
-                  }}
+                  className="btn btn-primary"
+                  style={{ minHeight: '40px', padding: '0 20px', fontSize: '0.875rem' }}
                 >
-                  {submitting ? 'Broadcasting...' : 'Publish Announcement'}
+                  {submitting ? 'Publishing...' : 'Publish Announcement'}
                 </button>
               </div>
             </form>

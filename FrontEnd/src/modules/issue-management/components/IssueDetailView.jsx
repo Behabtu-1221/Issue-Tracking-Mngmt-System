@@ -56,6 +56,7 @@ import ConfirmDialogModal from '../../../components/common/ConfirmDialogModal';
 import AlertDialogModal from '../../../components/common/AlertDialogModal';
 import { requestSchemas } from '../../../validation';
 import { FormField } from '../../../components/common/FormField';
+import { SelectDropdown } from '../../../components/common/SelectDropdown';
 import { usePermissionContext } from '../../role-permission-management/contexts/PermissionContext';
 import { STORAGE_KEYS } from '../../authentication/constants/authConstants';
 import approvalApi from '../../approval/api/approvalApi';
@@ -673,11 +674,11 @@ export const IssueDetailView = ({ issue, onBack, onRefresh }) => {
               }}
             >
               <div style={{
-                fontSize: '0.72rem',
-                fontWeight: 800,
+                fontSize: '0.75rem',
+                fontWeight: 700,
                 textTransform: 'uppercase',
-                letterSpacing: '0.8px',
-                color: 'var(--text-muted)',
+                letterSpacing: '0.06em',
+                color: 'var(--color-text-muted)',
                 marginBottom: '8px',
                 display: 'flex',
                 alignItems: 'center',
@@ -688,8 +689,8 @@ export const IssueDetailView = ({ issue, onBack, onRefresh }) => {
               </div>
               <p style={{
                 margin: 0,
-                color: 'var(--text-primary)',
-                fontSize: '0.94rem',
+                color: 'var(--color-text)',
+                fontSize: '0.9375rem',
                 lineHeight: '1.65',
                 whiteSpace: 'pre-wrap'
               }}>
@@ -729,10 +730,10 @@ export const IssueDetailView = ({ issue, onBack, onRefresh }) => {
                 <User size={18} />
               </div>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', fontWeight: 700 }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
                   {t('issues.requester', 'Requester')}
                 </div>
-                <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.92rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontWeight: 700, color: 'var(--color-text)', fontSize: '0.9375rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {d.RequesterName || 'N/A'}
                 </div>
               </div>
@@ -767,10 +768,10 @@ export const IssueDetailView = ({ issue, onBack, onRefresh }) => {
                 <Tag size={18} />
               </div>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', fontWeight: 700 }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
                   {t('issues.service', 'Service')}
                 </div>
-                <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.92rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontWeight: 700, color: 'var(--color-text)', fontSize: '0.9375rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {d.ServiceName || 'General Request'}
                 </div>
               </div>
@@ -805,10 +806,10 @@ export const IssueDetailView = ({ issue, onBack, onRefresh }) => {
                 <Building size={18} />
               </div>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', fontWeight: 700 }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
                   {t('issues.assignedStaff', 'Assigned Dept')}
                 </div>
-                <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.92rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontWeight: 700, color: 'var(--color-text)', fontSize: '0.9375rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {d.AssignedDepartmentName || 'Unassigned'}
                 </div>
               </div>
@@ -843,7 +844,7 @@ export const IssueDetailView = ({ issue, onBack, onRefresh }) => {
                 <Calendar size={18} />
               </div>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', fontWeight: 700 }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', fontWeight: 700 }}>
                   {t('issues.submitted', 'Submitted')}
                 </div>
                 <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.88rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -1195,29 +1196,29 @@ export const IssueDetailView = ({ issue, onBack, onRefresh }) => {
       </div>
 
       {/* ── Multi-Level Approval & Assignment Workflow Pipeline Tracker ── */}
-      <div className="glass-panel p-4 sm:p-6 lg:p-7" style={{
-        borderRadius: 'var(--border-radius-md)',
-        background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.85) 0%, rgba(30, 41, 59, 0.85) 100%)',
-        border: '1px solid rgba(99, 102, 241, 0.3)',
-        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.35)'
+      <div className="req-composer-card p-4 sm:p-6 lg:p-7" style={{
+        borderRadius: '16px',
+        background: 'var(--color-surface)',
+        border: '1px solid var(--color-border)',
+        boxShadow: 'var(--shadow-sm)'
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '16px' }}>
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-              <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.8px', color: '#94a3b8', fontWeight: 700 }}>
-                {t('issues.enterpriseGovernance', 'Enterprise Governance Workflow')}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-text-muted)', fontWeight: 700 }}>
+                {t('issues.requestLifecycle', 'Request Lifecycle')}
               </span>
               {approvalWorkflow?.TotalStages > 1 ? (
-                <span style={{ fontSize: '0.7rem', padding: '2px 8px', borderRadius: '10px', background: 'rgba(168, 85, 247, 0.25)', border: '1px solid rgba(168, 85, 247, 0.5)', color: '#c084fc', fontWeight: 800 }}>
+                <span style={{ fontSize: '0.75rem', padding: '2px 9px', borderRadius: '999px', background: 'var(--color-primary-subtle)', border: '1px solid var(--color-primary-border)', color: 'var(--color-primary)', fontWeight: 700 }}>
                   {t('issues.multiLevelApproval', 'Multi-Level Approval Required')}
                 </span>
               ) : (
-                <span style={{ fontSize: '0.7rem', padding: '2px 8px', borderRadius: '10px', background: 'rgba(59, 130, 246, 0.2)', border: '1px solid rgba(59, 130, 246, 0.4)', color: '#60a5fa', fontWeight: 800 }}>
+                <span style={{ fontSize: '0.75rem', padding: '2px 9px', borderRadius: '999px', background: 'var(--color-info-bg)', border: '1px solid var(--color-info-border)', color: 'var(--color-info)', fontWeight: 700 }}>
                   {t('issues.standardDeptReview', 'Standard Department Review')}
                 </span>
               )}
             </div>
-            <h3 style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: '#f8fafc' }}>
+            <h3 style={{ margin: 0, fontSize: '1.1875rem', fontWeight: 700, color: 'var(--color-text)', fontFamily: "'Outfit', sans-serif" }}>
               {t('issues.approvalLifecycle', 'Approval & Assignment Lifecycle')}
             </h3>
           </div>
@@ -1754,22 +1755,23 @@ export const IssueDetailView = ({ issue, onBack, onRefresh }) => {
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                               <span style={{
                                 display: 'inline-flex', alignItems: 'center', gap: '5px',
-                                padding: '2px 8px', borderRadius: '6px', fontSize: '0.72rem', fontWeight: 800,
-                                background: isProgress ? 'rgba(99, 102, 241, 0.16)' : isStatus ? 'rgba(59, 130, 246, 0.12)' : isAssign ? 'rgba(168, 85, 247, 0.12)' : isApprov ? 'rgba(34, 197, 94, 0.12)' : 'rgba(255,255,255,0.06)',
-                                color: isProgress ? '#a5b4fc' : isStatus ? '#60a5fa' : isAssign ? '#c084fc' : isApprov ? '#4ade80' : 'var(--text-secondary)'
+                                padding: '2px 8px', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 700,
+                                background: isProgress ? 'var(--color-primary-subtle)' : isStatus ? 'var(--color-info-bg)' : isAssign ? 'var(--color-primary-subtle)' : isApprov ? 'var(--color-success-bg)' : 'var(--color-elevated)',
+                                color: isProgress ? 'var(--color-primary)' : isStatus ? 'var(--color-info)' : isAssign ? 'var(--color-primary)' : isApprov ? 'var(--color-success)' : 'var(--color-text-secondary)',
+                                border: '1px solid var(--color-border-subtle)'
                               }}>
-                                {isProgress ? <TrendingUp size={11} /> : isStatus ? <RefreshCw size={11} /> : isAssign ? <Wrench size={11} /> : isApprov ? <Shield size={11} /> : <GitCommit size={11} />}
+                                {isProgress ? <TrendingUp size={12} /> : isStatus ? <RefreshCw size={12} /> : isAssign ? <Wrench size={12} /> : isApprov ? <Shield size={12} /> : <GitCommit size={12} />}
                                 {isProgress ? 'FIELD WORK PROGRESS' : event.ActionTypeCode?.replace(/_/g, ' ')}
                               </span>
 
                               {event.FieldName && (
-                                <span style={{ fontSize: '0.72rem', padding: '1px 6px', borderRadius: '4px', background: 'rgba(255,255,255,0.05)', color: 'var(--text-muted)' }}>
+                                <span style={{ fontSize: '0.75rem', padding: '2px 7px', borderRadius: '4px', background: 'var(--color-elevated)', border: '1px solid var(--color-border-subtle)', color: 'var(--color-text-muted)' }}>
                                   Field: {event.FieldName}
                                 </span>
                               )}
                             </div>
 
-                            <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                            <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', fontWeight: 600 }}>
                               {formatRelativeTime(event.CreatedDate || event.ActionDateTime)}
                             </span>
                           </div>
@@ -1779,18 +1781,19 @@ export const IssueDetailView = ({ issue, onBack, onRefresh }) => {
                             <div style={{
                               display: 'inline-flex', alignItems: 'center', gap: '8px',
                               padding: '6px 12px', borderRadius: '8px',
-                              background: 'rgba(0,0,0,0.12)', margin: '4px 0 8px', fontSize: '0.82rem'
+                              background: 'var(--color-elevated)', border: '1px solid var(--color-border-subtle)',
+                              margin: '4px 0 8px', fontSize: '0.8125rem'
                             }}>
                               {event.OldValue && (
-                                <span style={{ color: '#f87171', fontWeight: 600, textDecoration: 'line-through' }}>
+                                <span style={{ color: 'var(--color-error)', fontWeight: 600, textDecoration: 'line-through' }}>
                                   {event.OldValue}
                                 </span>
                               )}
                               {event.OldValue && event.NewValue && (
-                                <ArrowRight size={13} style={{ color: 'var(--text-muted)' }} />
+                                <ArrowRight size={13} style={{ color: 'var(--color-text-muted)' }} />
                               )}
                               {event.NewValue && (
-                                <span style={{ color: '#4ade80', fontWeight: 700 }}>
+                                <span style={{ color: 'var(--color-success)', fontWeight: 700 }}>
                                   {event.NewValue}
                                 </span>
                               )}
@@ -1801,8 +1804,8 @@ export const IssueDetailView = ({ issue, onBack, onRefresh }) => {
                           {event.Remarks && (
                             <div style={{
                               margin: '6px 0 8px', padding: '8px 12px', borderRadius: '6px',
-                              background: 'rgba(255, 255, 255, 0.02)', borderLeft: '3px solid var(--color-primary)',
-                              fontSize: '0.82rem', color: 'var(--text-secondary)', fontStyle: 'italic', lineHeight: 1.5
+                              background: 'var(--color-elevated)', borderLeft: '3px solid var(--color-primary)',
+                              fontSize: '0.8125rem', color: 'var(--color-text-secondary)', fontStyle: 'italic', lineHeight: 1.5
                             }}>
                               "{event.Remarks}"
                             </div>
@@ -1811,8 +1814,8 @@ export const IssueDetailView = ({ issue, onBack, onRefresh }) => {
                           {/* Performer Details Footer */}
                           <div style={{
                             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                            fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '8px', paddingTop: '6px',
-                            borderTop: '1px solid rgba(255,255,255,0.04)', flexWrap: 'wrap', gap: '6px'
+                            fontSize: '0.75rem', color: 'var(--color-text-muted)', marginTop: '8px', paddingTop: '6px',
+                            borderTop: '1px solid var(--color-border-subtle)', flexWrap: 'wrap', gap: '6px'
                           }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                               <div style={{
@@ -2422,17 +2425,17 @@ export const IssueDetailView = ({ issue, onBack, onRefresh }) => {
                         required
                         error={resolutionErrors.ResolutionTypeCode}
                       >
-                        <select
+                        <SelectDropdown
                           id="ResolutionTypeCode"
                           value={resolutionForm.ResolutionTypeCode}
-                          onChange={(e) => handleResolutionChange('ResolutionTypeCode', e.target.value)}
-                          className="enterprise-input"
-                        >
-                          <option value="PERMANENT_FIX">Permanent Fix</option>
-                          <option value="WORKAROUND">Workaround / Temporary Mitigation</option>
-                          <option value="REPLACEMENT">Equipment Replacement</option>
-                          <option value="CALIBRATION">Re-calibration / Tuning</option>
-                        </select>
+                          onChange={(val) => handleResolutionChange('ResolutionTypeCode', val)}
+                          options={[
+                            { value: 'PERMANENT_FIX', label: 'Permanent Fix' },
+                            { value: 'WORKAROUND', label: 'Workaround / Temporary Mitigation' },
+                            { value: 'REPLACEMENT', label: 'Equipment Replacement' },
+                            { value: 'CALIBRATION', label: 'Re-calibration / Tuning' }
+                          ]}
+                        />
                       </FormField>
                     </div>
 
@@ -2686,7 +2689,7 @@ export const IssueDetailView = ({ issue, onBack, onRefresh }) => {
 
             <form onSubmit={handleSubmitFeedback} style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
               {/* Overall Star Rating */}
-              <div style={{ textAlign: 'center', padding: '14px', borderRadius: '12px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--glass-border)' }}>
+              <div style={{ textAlign: 'center', padding: '14px', borderRadius: '12px', background: 'var(--color-elevated)', border: '1px solid var(--color-border)' }}>
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, marginBottom: '8px', color: 'var(--color-text-main)' }}>
                   {t('issues.overallSatisfaction', 'Overall Satisfaction Rating *')}
                 </label>

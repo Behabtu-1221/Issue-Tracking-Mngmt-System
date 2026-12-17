@@ -18,7 +18,19 @@ export default function ServiceCatalogPage() {
   const { t } = useTranslation();
   const { user, isParkAdmin, isCompanyAdmin, hasPermission } = usePermissionContext();
   const roleCode = (user?.userTypeCode || user?.UserTypeCode || (user?.roles && user?.roles[0]?.RoleCode) || '').toUpperCase();
-  const isEmployee = roleCode === 'EMPLOYEE' || (!isParkAdmin && !isCompanyAdmin && !hasPermission('Service.Create'));
+  const isTenantOrRequester = Boolean(
+    isCompanyAdmin ||
+    user?.TenantID != null ||
+    user?.tenantId != null ||
+    ['EMPLOYEE', 'TECHNICIAN', 'PARK_TECHNICIAN', 'TENANT_REPRESENTATIVE', 'TENANT_ADMIN', 'COMPANY_ADMIN'].includes(roleCode)
+  );
+  const canManageCatalog = !isTenantOrRequester && (
+    isParkAdmin ||
+    hasPermission('Service.Create') ||
+    hasPermission('Service.Update') ||
+    hasPermission('Service.Delete')
+  );
+  const isEmployee = !canManageCatalog;
 
   const [activeTab, setActiveTab] = useState('services');
   const [metrics, setMetrics] = useState(null);

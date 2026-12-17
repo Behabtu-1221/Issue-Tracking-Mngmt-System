@@ -10,7 +10,7 @@ import { authorizeRoles } from '../../../shared/middleware/authorize.js';
 const router = Router();
 
 router.use(authenticate);
-router.use(authorizeRoles('SUPER_ADMIN', 'PARK_ADMIN', 'PARK_SUPER_ADMIN'));
+router.use(authorizeRoles('SUPER_ADMIN', 'ADMIN', 'ADMINISTRATOR', 'PARK_ADMIN', 'PARK_SUPER_ADMIN'));
 
 router.get('/', facilityZoneController.getFacilityZones);
 router.get('/:id', facilityZoneController.getFacilityZoneById);

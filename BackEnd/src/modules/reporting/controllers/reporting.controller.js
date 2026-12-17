@@ -8,7 +8,7 @@ export const reportingController = {
     try {
       const filters = getQuery(req);
       const data = await reportingService.getExecutiveOverview(filters, req.actor);
-      sendSuccess(res, data, 'Executive reporting metrics retrieved successfully');
+      return sendSuccess(res, data);
     } catch (err) {
       next(err);
     }
@@ -19,7 +19,7 @@ export const reportingController = {
     try {
       const filters = getQuery(req);
       const data = await reportingService.getRequestAnalytics(filters, req.actor);
-      sendSuccess(res, data, 'Request analytics retrieved successfully');
+      return sendSuccess(res, data);
     } catch (err) {
       next(err);
     }
@@ -30,7 +30,7 @@ export const reportingController = {
     try {
       const filters = getQuery(req);
       const data = await reportingService.getAssignmentAnalytics(filters, req.actor);
-      sendSuccess(res, data, 'Assignment workload analytics retrieved successfully');
+      return sendSuccess(res, data);
     } catch (err) {
       next(err);
     }
@@ -41,7 +41,7 @@ export const reportingController = {
     try {
       const filters = getQuery(req);
       const data = await reportingService.getSLAAnalytics(filters, req.actor);
-      sendSuccess(res, data, 'SLA and escalation performance metrics retrieved successfully');
+      return sendSuccess(res, data);
     } catch (err) {
       next(err);
     }
@@ -52,7 +52,7 @@ export const reportingController = {
     try {
       const filters = getQuery(req);
       const data = await reportingService.getTenantPerformance(filters, req.actor);
-      sendSuccess(res, data, 'Tenant benchmarking performance retrieved successfully');
+      return sendSuccess(res, data);
     } catch (err) {
       next(err);
     }
@@ -63,7 +63,7 @@ export const reportingController = {
     try {
       const filters = getQuery(req);
       const data = await reportingService.getDepartmentPerformance(filters, req.actor);
-      sendSuccess(res, data, 'Department resolution efficiency retrieved successfully');
+      return sendSuccess(res, data);
     } catch (err) {
       next(err);
     }
@@ -74,7 +74,7 @@ export const reportingController = {
     try {
       const filters = getQuery(req);
       const data = await reportingService.getApprovalAnalytics(filters, req.actor);
-      sendSuccess(res, data, 'Approval workflow analytics retrieved successfully');
+      return sendSuccess(res, data);
     } catch (err) {
       next(err);
     }
@@ -85,7 +85,7 @@ export const reportingController = {
     try {
       const filters = getQuery(req);
       const data = await reportingService.getAuditAnalytics(filters, req.actor);
-      sendSuccess(res, data, 'Audit telemetry analytics retrieved successfully');
+      return sendSuccess(res, data);
     } catch (err) {
       next(err);
     }
@@ -95,7 +95,7 @@ export const reportingController = {
   async getSavedReports(req, res, next) {
     try {
       const data = await reportingService.getSavedReports(req.actor);
-      sendSuccess(res, data, 'Saved reports retrieved successfully');
+      return sendSuccess(res, data);
     } catch (err) {
       next(err);
     }
@@ -104,7 +104,7 @@ export const reportingController = {
   async createSavedReport(req, res, next) {
     try {
       const data = await reportingService.createSavedReport(req.body, req.actor);
-      sendCreated(res, data, 'Saved report configuration created successfully');
+      return sendCreated(res, data);
     } catch (err) {
       next(err);
     }
@@ -114,7 +114,7 @@ export const reportingController = {
     try {
       const { id } = getParams(req);
       const data = await reportingService.updateSavedReport(id, req.body, req.actor);
-      sendSuccess(res, data, 'Saved report updated successfully');
+      return sendSuccess(res, data);
     } catch (err) {
       next(err);
     }
@@ -124,7 +124,7 @@ export const reportingController = {
     try {
       const { id } = getParams(req);
       const data = await reportingService.deleteSavedReport(id, req.actor);
-      sendSuccess(res, data, 'Saved report removed successfully');
+      return sendSuccess(res, data);
     } catch (err) {
       next(err);
     }
@@ -134,7 +134,7 @@ export const reportingController = {
   async getReportSchedules(req, res, next) {
     try {
       const data = await reportingService.getReportSchedules(req.actor);
-      sendSuccess(res, data, 'Report schedules retrieved successfully');
+      return sendSuccess(res, data);
     } catch (err) {
       next(err);
     }
@@ -143,7 +143,7 @@ export const reportingController = {
   async createReportSchedule(req, res, next) {
     try {
       const data = await reportingService.createReportSchedule(req.body, req.actor);
-      sendCreated(res, data, 'Report schedule registered successfully');
+      return sendCreated(res, data);
     } catch (err) {
       next(err);
     }
@@ -153,7 +153,7 @@ export const reportingController = {
     try {
       const { id } = getParams(req);
       const data = await reportingService.updateReportSchedule(id, req.body, req.actor);
-      sendSuccess(res, data, 'Report schedule updated successfully');
+      return sendSuccess(res, data);
     } catch (err) {
       next(err);
     }
@@ -163,7 +163,7 @@ export const reportingController = {
     try {
       const { id } = getParams(req);
       const data = await reportingService.deleteReportSchedule(id, req.actor);
-      sendSuccess(res, data, 'Report schedule removed successfully');
+      return sendSuccess(res, data);
     } catch (err) {
       next(err);
     }
@@ -173,7 +173,7 @@ export const reportingController = {
     try {
       const { id } = getParams(req);
       const data = await reportingService.triggerScheduleExecution(id, req.actor);
-      sendSuccess(res, data, 'Report schedule triggered successfully');
+      return sendSuccess(res, data);
     } catch (err) {
       next(err);
     }
@@ -182,7 +182,7 @@ export const reportingController = {
   async getExecutionHistory(req, res, next) {
     try {
       const data = await reportingService.getExecutionHistory(req.actor);
-      sendSuccess(res, data, 'Report execution logs retrieved successfully');
+      return sendSuccess(res, data);
     } catch (err) {
       next(err);
     }
@@ -194,7 +194,7 @@ export const reportingController = {
       const { reportType } = req.params;
       const { format = 'CSV', ...filters } = getQuery(req);
 
-      const { fileContent, mimeType, filename } = await reportingService.exportReport(
+      const { fileContent, mimeType, filename, fileExt } = await reportingService.exportReport(
         reportType.toUpperCase(),
         format.toUpperCase(),
         filters,
@@ -202,7 +202,9 @@ export const reportingController = {
       );
 
       res.setHeader('Content-Type', `${mimeType}; charset=utf-8`);
-      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      const disposition = fileExt === 'html' ? 'inline' : 'attachment';
+      res.setHeader('Content-Disposition', `${disposition}; filename="${filename}"`);
+      res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
       return res.status(200).send(fileContent);
     } catch (err) {
       next(err);

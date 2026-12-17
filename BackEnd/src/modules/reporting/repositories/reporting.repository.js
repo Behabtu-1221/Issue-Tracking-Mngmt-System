@@ -1,10 +1,28 @@
 import { query } from '../../../database/connection.js';
 
+function buildPriorityCondition(priority, alias = 'ir') {
+  if (!priority) return null;
+  const p = String(priority).trim().toUpperCase();
+  if (p === 'P1' || p === 'CRITICAL') {
+    return { sql: `${alias}.PriorityCode IN (?, ?)`, params: ['P1', 'CRITICAL'] };
+  }
+  if (p === 'P2' || p === 'HIGH') {
+    return { sql: `${alias}.PriorityCode IN (?, ?)`, params: ['P2', 'HIGH'] };
+  }
+  if (p === 'P3' || p === 'MEDIUM') {
+    return { sql: `${alias}.PriorityCode IN (?, ?)`, params: ['P3', 'MEDIUM'] };
+  }
+  if (p === 'P4' || p === 'LOW') {
+    return { sql: `${alias}.PriorityCode IN (?, ?)`, params: ['P4', 'LOW'] };
+  }
+  return { sql: `${alias}.PriorityCode = ?`, params: [p] };
+}
+
 export const reportingRepository = {
   // ==========================================================================
   // 1. EXECUTIVE & OPERATIONAL OVERVIEW
   // ==========================================================================
-  async getExecutiveOverview({ tenantId, departmentId, teamId, assignedUserId, requesterUserId, startDate, endDate, priority, status } = {}) {
+  async getExecutiveOverview({ tenantId, departmentId, teamId, assignedUserId, requesterUserId, startDate, endDate, priority, status, categoryId, search } = {}) {
     let whereSql = `WHERE ir.IsDeleted = 0`;
     const params = [];
 
@@ -28,9 +46,14 @@ export const reportingRepository = {
       whereSql += ` AND ir.RequesterUserID = ?`;
       params.push(Number(requesterUserId));
     }
-    if (priority) {
-      whereSql += ` AND ir.PriorityCode = ?`;
-      params.push(priority);
+    if (categoryId) {
+      whereSql += ` AND (ir.CategoryCode = (SELECT CategoryCode FROM ServiceCategory WHERE ServiceCategoryID = ?) OR EXISTS (SELECT 1 FROM Service s WHERE s.ServiceID = ir.ServiceID AND s.ServiceCategoryID = ?))`;
+      params.push(Number(categoryId), Number(categoryId));
+    }
+    const execPriorityCond = buildPriorityCondition(priority, 'ir');
+    if (execPriorityCond) {
+      whereSql += ` AND ${execPriorityCond.sql}`;
+      params.push(...execPriorityCond.params);
     }
     if (status) {
       whereSql += ` AND ir.StatusCode = ?`;
@@ -43,6 +66,10 @@ export const reportingRepository = {
     if (endDate) {
       whereSql += ` AND ir.CreatedDate <= ?`;
       params.push(new Date(endDate));
+    }
+    if (search) {
+      whereSql += ` AND (ir.RequestNumber LIKE ? OR ir.Title LIKE ? OR ir.Description LIKE ?)`;
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
     }
 
     // 1. Summary Counts & KPIs
@@ -193,9 +220,10 @@ export const reportingRepository = {
       whereSql += ` AND ir.ServiceID = ?`;
       params.push(Number(serviceId));
     }
-    if (priority) {
-      whereSql += ` AND ir.PriorityCode = ?`;
-      params.push(priority);
+    const reqPriorityCond = buildPriorityCondition(priority, 'ir');
+    if (reqPriorityCond) {
+      whereSql += ` AND ${reqPriorityCond.sql}`;
+      params.push(...reqPriorityCond.params);
     }
     if (status) {
       whereSql += ` AND ir.StatusCode = ?`;
@@ -326,7 +354,7 @@ export const reportingRepository = {
   // ==========================================================================
   // 3. ASSIGNMENT & DISPATCH WORKLOAD ANALYTICS
   // ==========================================================================
-  async getAssignmentAnalytics({ tenantId, departmentId, teamId, startDate, endDate } = {}) {
+  async getAssignmentAnalytics({ tenantId, departmentId, teamId, assignedUserId, requesterUserId, startDate, endDate, priority, status, categoryId, search } = {}) {
     let whereSql = `WHERE ir.IsDeleted = 0`;
     const params = [];
 
@@ -342,6 +370,27 @@ export const reportingRepository = {
       whereSql += ` AND a.AssignedTeamID = ?`;
       params.push(Number(teamId));
     }
+    if (assignedUserId) {
+      whereSql += ` AND a.AssignedUserID = ?`;
+      params.push(Number(assignedUserId));
+    }
+    if (requesterUserId) {
+      whereSql += ` AND ir.RequesterUserID = ?`;
+      params.push(Number(requesterUserId));
+    }
+    if (categoryId) {
+      whereSql += ` AND (ir.CategoryCode = (SELECT CategoryCode FROM ServiceCategory WHERE ServiceCategoryID = ?) OR EXISTS (SELECT 1 FROM Service s WHERE s.ServiceID = ir.ServiceID AND s.ServiceCategoryID = ?))`;
+      params.push(Number(categoryId), Number(categoryId));
+    }
+    const assignPriorityCond = buildPriorityCondition(priority, 'ir');
+    if (assignPriorityCond) {
+      whereSql += ` AND ${assignPriorityCond.sql}`;
+      params.push(...assignPriorityCond.params);
+    }
+    if (status) {
+      whereSql += ` AND ir.StatusCode = ?`;
+      params.push(status);
+    }
     if (startDate) {
       whereSql += ` AND ir.CreatedDate >= ?`;
       params.push(new Date(startDate));
@@ -349,6 +398,10 @@ export const reportingRepository = {
     if (endDate) {
       whereSql += ` AND ir.CreatedDate <= ?`;
       params.push(new Date(endDate));
+    }
+    if (search) {
+      whereSql += ` AND (ir.RequestNumber LIKE ? OR ir.Title LIKE ? OR ir.Description LIKE ?)`;
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
     }
 
     // 1. Overall Assignment Summary
@@ -383,32 +436,69 @@ export const reportingRepository = {
       JOIN IssueRequest ir ON a.RequestID = ir.IssueRequestID
       LEFT JOIN Department d ON ir.AssignedDepartmentID = d.DepartmentID
       LEFT JOIN Team tm ON a.AssignedTeamID = tm.TeamID
-      ${whereSql.replace(/a\./g, 'a.')} AND a.IsDeleted = 0
+      ${whereSql} AND a.IsDeleted = 0
       GROUP BY u.UserID, TechnicianName, u.Email, tm.TeamName, d.DepartmentName
       ORDER BY ActiveWorkload DESC, TotalAssigned DESC
-      LIMIT 25
+      LIMIT 50
     `;
     const technicianWorkload = await query(techSql, params);
 
-    // 3. Team Workload Breakdown
+    // 3. Team Workload Breakdown (scoped cleanly to active filters)
+    let teamAssignJoinSql = `tm.TeamID = a.AssignedTeamID AND a.IsDeleted = 0`;
+    const teamParams = [];
+    if (assignedUserId) {
+      teamAssignJoinSql += ` AND a.AssignedUserID = ?`;
+      teamParams.push(Number(assignedUserId));
+    }
+
+    let teamIrJoinSql = `a.RequestID = ir.IssueRequestID AND ir.IsDeleted = 0`;
+    if (tenantId) { teamIrJoinSql += ` AND ir.TenantID = ?`; teamParams.push(Number(tenantId)); }
+    if (departmentId) { teamIrJoinSql += ` AND ir.AssignedDepartmentID = ?`; teamParams.push(Number(departmentId)); }
+    if (requesterUserId) { teamIrJoinSql += ` AND ir.RequesterUserID = ?`; teamParams.push(Number(requesterUserId)); }
+    if (categoryId) {
+      teamIrJoinSql += ` AND (ir.CategoryCode = (SELECT CategoryCode FROM ServiceCategory WHERE ServiceCategoryID = ?) OR EXISTS (SELECT 1 FROM Service s WHERE s.ServiceID = ir.ServiceID AND s.ServiceCategoryID = ?))`;
+      teamParams.push(Number(categoryId), Number(categoryId));
+    }
+    const teamPriorityCond = buildPriorityCondition(priority, 'ir');
+    if (teamPriorityCond) {
+      teamIrJoinSql += ` AND ${teamPriorityCond.sql}`;
+      teamParams.push(...teamPriorityCond.params);
+    }
+    if (status) { teamIrJoinSql += ` AND ir.StatusCode = ?`; teamParams.push(status); }
+    if (startDate) { teamIrJoinSql += ` AND ir.CreatedDate >= ?`; teamParams.push(new Date(startDate)); }
+    if (endDate) { teamIrJoinSql += ` AND ir.CreatedDate <= ?`; teamParams.push(new Date(endDate)); }
+    if (search) {
+      teamIrJoinSql += ` AND (ir.RequestNumber LIKE ? OR ir.Title LIKE ? OR ir.Description LIKE ?)`;
+      teamParams.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
+
+    let teamWhereSql = `WHERE tm.IsDeleted = 0`;
+    if (departmentId) {
+      teamWhereSql += ` AND tm.DepartmentID = ?`;
+      teamParams.push(Number(departmentId));
+    }
+    if (teamId) {
+      teamWhereSql += ` AND tm.TeamID = ?`;
+      teamParams.push(Number(teamId));
+    }
+
     const teamSql = `
       SELECT 
         tm.TeamID,
         tm.TeamName,
         d.DepartmentName,
-        COUNT(a.AssignmentID) AS TotalAssignments,
-        SUM(CASE WHEN a.AssignmentStatusCode IN ('ASSIGNED', 'IN_PROGRESS') THEN 1 ELSE 0 END) AS ActiveWorkload,
-        SUM(CASE WHEN a.AssignmentStatusCode = 'COMPLETED' THEN 1 ELSE 0 END) AS CompletedWork
+        COUNT(ir.IssueRequestID) AS TotalAssignments,
+        SUM(CASE WHEN ir.IssueRequestID IS NOT NULL AND a.AssignmentStatusCode IN ('ASSIGNED', 'IN_PROGRESS') THEN 1 ELSE 0 END) AS ActiveWorkload,
+        SUM(CASE WHEN ir.IssueRequestID IS NOT NULL AND a.AssignmentStatusCode = 'COMPLETED' THEN 1 ELSE 0 END) AS CompletedWork
       FROM Team tm
       JOIN Department d ON tm.DepartmentID = d.DepartmentID
-      LEFT JOIN Assignment a ON tm.TeamID = a.AssignedTeamID AND a.IsDeleted = 0
-      LEFT JOIN IssueRequest ir ON a.RequestID = ir.IssueRequestID AND ir.IsDeleted = 0
-      WHERE tm.IsDeleted = 0
-      ${departmentId ? 'AND tm.DepartmentID = ?' : ''}
+      LEFT JOIN Assignment a ON ${teamAssignJoinSql}
+      LEFT JOIN IssueRequest ir ON ${teamIrJoinSql}
+      ${teamWhereSql}
       GROUP BY tm.TeamID, tm.TeamName, d.DepartmentName
-      ORDER BY ActiveWorkload DESC
+      ORDER BY ActiveWorkload DESC, TotalAssignments DESC
     `;
-    const teamWorkload = await query(teamSql, departmentId ? [Number(departmentId)] : []);
+    const teamWorkload = await query(teamSql, teamParams);
 
     return {
       summary: {
@@ -427,19 +517,37 @@ export const reportingRepository = {
   // ==========================================================================
   // 4. SLA & ESCALATION PERFORMANCE ANALYTICS
   // ==========================================================================
-  async getSLAAnalytics({ tenantId, departmentId, teamId, startDate, endDate, priority } = {}) {
+  async getSLAAnalytics({ tenantId, departmentId, teamId, assignedUserId, requesterUserId, startDate, endDate, priority, status, categoryId, search, limit = 50 } = {}) {
     let whereSql = `WHERE ir.IsDeleted = 0`;
     const params = [];
 
     if (tenantId) { whereSql += ` AND ir.TenantID = ?`; params.push(Number(tenantId)); }
     if (departmentId) { whereSql += ` AND ir.AssignedDepartmentID = ?`; params.push(Number(departmentId)); }
     if (teamId) {
-      whereSql += ` AND EXISTS (SELECT 1 FROM Assignment a WHERE a.RequestID = ir.IssueRequestID AND a.AssignedTeamID = ?)`;
+      whereSql += ` AND EXISTS (SELECT 1 FROM Assignment a WHERE a.RequestID = ir.IssueRequestID AND a.AssignedTeamID = ? AND a.IsDeleted = 0)`;
       params.push(Number(teamId));
     }
-    if (priority) { whereSql += ` AND ir.PriorityCode = ?`; params.push(priority); }
+    if (assignedUserId) {
+      whereSql += ` AND EXISTS (SELECT 1 FROM Assignment a WHERE a.RequestID = ir.IssueRequestID AND a.AssignedUserID = ? AND a.IsDeleted = 0)`;
+      params.push(Number(assignedUserId));
+    }
+    if (requesterUserId) {
+      whereSql += ` AND ir.RequesterUserID = ?`;
+      params.push(Number(requesterUserId));
+    }
+    if (categoryId) {
+      whereSql += ` AND (ir.CategoryCode = (SELECT CategoryCode FROM ServiceCategory WHERE ServiceCategoryID = ?) OR EXISTS (SELECT 1 FROM Service s WHERE s.ServiceID = ir.ServiceID AND s.ServiceCategoryID = ?))`;
+      params.push(Number(categoryId), Number(categoryId));
+    }
+    const slaPriorityCond = buildPriorityCondition(priority, 'ir');
+    if (slaPriorityCond) { whereSql += ` AND ${slaPriorityCond.sql}`; params.push(...slaPriorityCond.params); }
+    if (status) { whereSql += ` AND ir.StatusCode = ?`; params.push(status); }
     if (startDate) { whereSql += ` AND ir.CreatedDate >= ?`; params.push(new Date(startDate)); }
     if (endDate) { whereSql += ` AND ir.CreatedDate <= ?`; params.push(new Date(endDate)); }
+    if (search) {
+      whereSql += ` AND (ir.RequestNumber LIKE ? OR ir.Title LIKE ? OR ir.Description LIKE ?)`;
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
 
     // 1. SLA Summary Metrics
     const slaSummarySql = `
@@ -512,7 +620,7 @@ export const reportingRepository = {
       LEFT JOIN \`User\` uAck ON sb.AcknowledgedByUserID = uAck.UserID
       ${whereSql} AND sb.IsDeleted = 0
       ORDER BY sb.ActualBreachDateTime DESC
-      LIMIT 20
+      LIMIT ${Number(limit) || 50}
     `;
     const recentBreaches = await query(breachLogSql, params);
 
@@ -539,7 +647,7 @@ export const reportingRepository = {
   // ==========================================================================
   // 5. TENANT PERFORMANCE & BENCHMARKING (AUTHORIZED CROSS-TENANT)
   // ==========================================================================
-  async getTenantPerformance({ tenantId, startDate, endDate, page = 1, limit = 50 } = {}) {
+  async getTenantPerformance({ tenantId, departmentId, startDate, endDate, priority, status, categoryId, search, page = 1, limit = 50 } = {}) {
     const offset = (page - 1) * limit;
     let whereSql = `WHERE t.IsDeleted = 0`;
     const params = [];
@@ -548,11 +656,44 @@ export const reportingRepository = {
       whereSql += ` AND t.TenantID = ?`;
       params.push(Number(tenantId));
     }
+    if (search) {
+      whereSql += ` AND (t.CompanyName LIKE ? OR t.TenantCode LIKE ?)`;
+      params.push(`%${search}%`, `%${search}%`);
+    }
 
     let irFilter = `ir.IsDeleted = 0`;
     const irParams = [];
-    if (startDate) { irFilter += ` AND ir.CreatedDate >= ?`; irParams.push(new Date(startDate)); }
-    if (endDate) { irFilter += ` AND ir.CreatedDate <= ?`; irParams.push(new Date(endDate)); }
+    let ir2Filter = `ir2.IsDeleted = 0`;
+    const ir2Params = [];
+
+    if (departmentId) {
+      irFilter += ` AND ir.AssignedDepartmentID = ?`; irParams.push(Number(departmentId));
+      ir2Filter += ` AND ir2.AssignedDepartmentID = ?`; ir2Params.push(Number(departmentId));
+    }
+    if (categoryId) {
+      irFilter += ` AND (ir.CategoryCode = (SELECT CategoryCode FROM ServiceCategory WHERE ServiceCategoryID = ?) OR EXISTS (SELECT 1 FROM Service s WHERE s.ServiceID = ir.ServiceID AND s.ServiceCategoryID = ?))`;
+      irParams.push(Number(categoryId), Number(categoryId));
+      ir2Filter += ` AND (ir2.CategoryCode = (SELECT CategoryCode FROM ServiceCategory WHERE ServiceCategoryID = ?) OR EXISTS (SELECT 1 FROM Service s2 WHERE s2.ServiceID = ir2.ServiceID AND s2.ServiceCategoryID = ?))`;
+      ir2Params.push(Number(categoryId), Number(categoryId));
+    }
+    const tpPriority1 = buildPriorityCondition(priority, 'ir');
+    const tpPriority2 = buildPriorityCondition(priority, 'ir2');
+    if (tpPriority1 && tpPriority2) {
+      irFilter += ` AND ${tpPriority1.sql}`; irParams.push(...tpPriority1.params);
+      ir2Filter += ` AND ${tpPriority2.sql}`; ir2Params.push(...tpPriority2.params);
+    }
+    if (status) {
+      irFilter += ` AND ir.StatusCode = ?`; irParams.push(status);
+      ir2Filter += ` AND ir2.StatusCode = ?`; ir2Params.push(status);
+    }
+    if (startDate) {
+      irFilter += ` AND ir.CreatedDate >= ?`; irParams.push(new Date(startDate));
+      ir2Filter += ` AND ir2.CreatedDate >= ?`; ir2Params.push(new Date(startDate));
+    }
+    if (endDate) {
+      irFilter += ` AND ir.CreatedDate <= ?`; irParams.push(new Date(endDate));
+      ir2Filter += ` AND ir2.CreatedDate <= ?`; ir2Params.push(new Date(endDate));
+    }
 
     const sql = `
       SELECT 
@@ -569,7 +710,7 @@ export const reportingRepository = {
           SELECT COUNT(*)
           FROM SLAClock sc
           JOIN IssueRequest ir2 ON sc.IssueRequestID = ir2.IssueRequestID
-          WHERE ir2.TenantID = t.TenantID AND sc.IsResolutionBreached = 1 AND sc.IsDeleted = 0
+          WHERE ir2.TenantID = t.TenantID AND sc.IsResolutionBreached = 1 AND sc.IsDeleted = 0 AND ${ir2Filter}
         ) AS SLABreachCount
       FROM Tenant t
       LEFT JOIN IssueRequest ir ON t.TenantID = ir.TenantID AND ${irFilter}
@@ -579,7 +720,7 @@ export const reportingRepository = {
       LIMIT ${Number(limit)} OFFSET ${Number(offset)}
     `;
 
-    const rows = await query(sql, [...irParams, ...params]);
+    const rows = await query(sql, [...ir2Params, ...irParams, ...params]);
 
     const countSql = `SELECT COUNT(*) AS total FROM Tenant t ${whereSql}`;
     const [countRes] = await query(countSql, params);
@@ -595,7 +736,7 @@ export const reportingRepository = {
   // ==========================================================================
   // 6. DEPARTMENT PERFORMANCE & RESOLUTION EFFICIENCY
   // ==========================================================================
-  async getDepartmentPerformance({ tenantId, departmentId, startDate, endDate } = {}) {
+  async getDepartmentPerformance({ tenantId, departmentId, startDate, endDate, priority, status, categoryId, search } = {}) {
     let whereSql = `WHERE d.IsDeleted = 0`;
     const params = [];
 
@@ -603,12 +744,44 @@ export const reportingRepository = {
       whereSql += ` AND d.DepartmentID = ?`;
       params.push(Number(departmentId));
     }
+    if (search) {
+      whereSql += ` AND (d.DepartmentName LIKE ? OR d.DepartmentCode LIKE ?)`;
+      params.push(`%${search}%`, `%${search}%`);
+    }
 
     let irFilter = `ir.IsDeleted = 0`;
     const irParams = [];
-    if (tenantId) { irFilter += ` AND ir.TenantID = ?`; irParams.push(Number(tenantId)); }
-    if (startDate) { irFilter += ` AND ir.CreatedDate >= ?`; irParams.push(new Date(startDate)); }
-    if (endDate) { irFilter += ` AND ir.CreatedDate <= ?`; irParams.push(new Date(endDate)); }
+    let ir2Filter = `ir2.IsDeleted = 0`;
+    const ir2Params = [];
+
+    if (tenantId) {
+      irFilter += ` AND ir.TenantID = ?`; irParams.push(Number(tenantId));
+      ir2Filter += ` AND ir2.TenantID = ?`; ir2Params.push(Number(tenantId));
+    }
+    if (categoryId) {
+      irFilter += ` AND (ir.CategoryCode = (SELECT CategoryCode FROM ServiceCategory WHERE ServiceCategoryID = ?) OR EXISTS (SELECT 1 FROM Service s WHERE s.ServiceID = ir.ServiceID AND s.ServiceCategoryID = ?))`;
+      irParams.push(Number(categoryId), Number(categoryId));
+      ir2Filter += ` AND (ir2.CategoryCode = (SELECT CategoryCode FROM ServiceCategory WHERE ServiceCategoryID = ?) OR EXISTS (SELECT 1 FROM Service s2 WHERE s2.ServiceID = ir2.ServiceID AND s2.ServiceCategoryID = ?))`;
+      ir2Params.push(Number(categoryId), Number(categoryId));
+    }
+    const dpPriority1 = buildPriorityCondition(priority, 'ir');
+    const dpPriority2 = buildPriorityCondition(priority, 'ir2');
+    if (dpPriority1 && dpPriority2) {
+      irFilter += ` AND ${dpPriority1.sql}`; irParams.push(...dpPriority1.params);
+      ir2Filter += ` AND ${dpPriority2.sql}`; ir2Params.push(...dpPriority2.params);
+    }
+    if (status) {
+      irFilter += ` AND ir.StatusCode = ?`; irParams.push(status);
+      ir2Filter += ` AND ir2.StatusCode = ?`; ir2Params.push(status);
+    }
+    if (startDate) {
+      irFilter += ` AND ir.CreatedDate >= ?`; irParams.push(new Date(startDate));
+      ir2Filter += ` AND ir2.CreatedDate >= ?`; ir2Params.push(new Date(startDate));
+    }
+    if (endDate) {
+      irFilter += ` AND ir.CreatedDate <= ?`; irParams.push(new Date(endDate));
+      ir2Filter += ` AND ir2.CreatedDate <= ?`; ir2Params.push(new Date(endDate));
+    }
 
     const sql = `
       SELECT 
@@ -630,7 +803,7 @@ export const reportingRepository = {
           SELECT COUNT(*)
           FROM SLAClock sc
           JOIN IssueRequest ir2 ON sc.IssueRequestID = ir2.IssueRequestID
-          WHERE ir2.AssignedDepartmentID = d.DepartmentID AND sc.IsResolutionBreached = 1 AND sc.IsDeleted = 0
+          WHERE ir2.AssignedDepartmentID = d.DepartmentID AND sc.IsResolutionBreached = 1 AND sc.IsDeleted = 0 AND ${ir2Filter}
         ) AS SLABreaches
       FROM Department d
       LEFT JOIN OrganizationUnit ou ON d.OrganizationUnitID = ou.OrganizationUnitID
@@ -640,20 +813,31 @@ export const reportingRepository = {
       ORDER BY ActiveWorkload DESC, TotalAssignedRequests DESC
     `;
 
-    return query(sql, [...irParams, ...params]);
+    return query(sql, [...ir2Params, ...irParams, ...params]);
   },
 
   // ==========================================================================
   // 7. APPROVAL & GOVERNANCE ANALYTICS
   // ==========================================================================
-  async getApprovalAnalytics({ tenantId, departmentId, startDate, endDate } = {}) {
+  async getApprovalAnalytics({ tenantId, departmentId, startDate, endDate, priority, status, categoryId, search } = {}) {
     let whereSql = `WHERE app.IsDeleted = 0`;
     const params = [];
 
     if (tenantId) { whereSql += ` AND ir.TenantID = ?`; params.push(Number(tenantId)); }
     if (departmentId) { whereSql += ` AND ir.AssignedDepartmentID = ?`; params.push(Number(departmentId)); }
+    if (categoryId) {
+      whereSql += ` AND (ir.CategoryCode = (SELECT CategoryCode FROM ServiceCategory WHERE ServiceCategoryID = ?) OR EXISTS (SELECT 1 FROM Service s WHERE s.ServiceID = ir.ServiceID AND s.ServiceCategoryID = ?))`;
+      params.push(Number(categoryId), Number(categoryId));
+    }
+    const appPriorityCond = buildPriorityCondition(priority, 'ir');
+    if (appPriorityCond) { whereSql += ` AND ${appPriorityCond.sql}`; params.push(...appPriorityCond.params); }
+    if (status) { whereSql += ` AND ir.StatusCode = ?`; params.push(status); }
     if (startDate) { whereSql += ` AND app.CreatedDate >= ?`; params.push(new Date(startDate)); }
     if (endDate) { whereSql += ` AND app.CreatedDate <= ?`; params.push(new Date(endDate)); }
+    if (search) {
+      whereSql += ` AND (ir.RequestNumber LIKE ? OR ir.Title LIKE ?)`;
+      params.push(`%${search}%`, `%${search}%`);
+    }
 
     const summarySql = `
       SELECT 
@@ -701,7 +885,7 @@ export const reportingRepository = {
   // ==========================================================================
   // 8. AUDIT & COMPLIANCE TELEMETRY
   // ==========================================================================
-  async getAuditAnalytics({ tenantId, userId, startDate, endDate, page = 1, limit = 50 } = {}) {
+  async getAuditAnalytics({ tenantId, userId, startDate, endDate, search, page = 1, limit = 50 } = {}) {
     const offset = (page - 1) * limit;
     let whereSql = `WHERE al.IsDeleted = 0`;
     const params = [];
@@ -710,6 +894,10 @@ export const reportingRepository = {
     if (userId) { whereSql += ` AND al.UserID = ?`; params.push(Number(userId)); }
     if (startDate) { whereSql += ` AND al.AuditDateTime >= ?`; params.push(new Date(startDate)); }
     if (endDate) { whereSql += ` AND al.AuditDateTime <= ?`; params.push(new Date(endDate)); }
+    if (search) {
+      whereSql += ` AND (al.RecordID LIKE ? OR al.IPAddress LIKE ? OR u.Email LIKE ? OR u.FirstName LIKE ? OR u.LastName LIKE ? OR t.CompanyName LIKE ?)`;
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`);
+    }
 
     const summarySql = `
       SELECT 
@@ -717,6 +905,8 @@ export const reportingRepository = {
         COUNT(DISTINCT al.UserID) AS ActiveUsersCount,
         COUNT(DISTINCT al.IPAddress) AS UniqueIPsCount
       FROM AuditLog al
+      LEFT JOIN \`User\` u ON al.UserID = u.UserID
+      LEFT JOIN Tenant t ON al.TenantID = t.TenantID
       ${whereSql}
     `;
     const [summary] = await query(summarySql, params);
@@ -742,7 +932,10 @@ export const reportingRepository = {
     `;
     const logs = await query(logSql, params);
 
-    const [countRes] = await query(`SELECT COUNT(*) AS total FROM AuditLog al ${whereSql}`, params);
+    const [countRes] = await query(
+      `SELECT COUNT(*) AS total FROM AuditLog al LEFT JOIN \`User\` u ON al.UserID = u.UserID LEFT JOIN Tenant t ON al.TenantID = t.TenantID ${whereSql}`,
+      params
+    );
 
     return {
       summary: {
@@ -780,8 +973,13 @@ export const reportingRepository = {
     const params = [];
 
     if (!isGlobal) {
-      sql += ` AND (sr.CreatedBy = ? OR sr.VisibilityCode = 'BUSINESS_PARK' OR (sr.TenantID = ? AND sr.VisibilityCode IN ('COMPANY', 'DEPARTMENT', 'TEAM')))`;
-      params.push(Number(userId || 1), Number(tenantId || 0));
+      if (tenantId) {
+        sql += ` AND (sr.CreatedBy = ? OR (sr.TenantID = ? AND sr.VisibilityCode IN ('COMPANY', 'DEPARTMENT', 'TEAM')) OR (sr.TenantID IS NULL AND sr.VisibilityCode = 'BUSINESS_PARK'))`;
+        params.push(Number(userId || 0), Number(tenantId));
+      } else {
+        sql += ` AND (sr.CreatedBy = ? OR (sr.TenantID IS NULL AND sr.VisibilityCode = 'BUSINESS_PARK'))`;
+        params.push(Number(userId || 0));
+      }
     }
 
     sql += ` ORDER BY sr.CreatedDate DESC`;
@@ -843,7 +1041,7 @@ export const reportingRepository = {
   // ==========================================================================
   // 11. REPORT SCHEDULES & EXECUTION HISTORY
   // ==========================================================================
-  async getReportSchedules({ tenantId, isGlobal } = {}) {
+  async getReportSchedules({ tenantId, userId, isGlobal } = {}) {
     let sql = `
       SELECT 
         rs.*,
@@ -855,9 +1053,14 @@ export const reportingRepository = {
       WHERE rs.IsDeleted = 0
     `;
     const params = [];
-    if (!isGlobal && tenantId) {
-      sql += ` AND (rs.TenantID = ? OR rs.TenantID IS NULL)`;
-      params.push(Number(tenantId));
+    if (!isGlobal) {
+      if (tenantId) {
+        sql += ` AND rs.TenantID = ?`;
+        params.push(Number(tenantId));
+      } else {
+        sql += ` AND rs.CreatedBy = ?`;
+        params.push(Number(userId || 0));
+      }
     }
     sql += ` ORDER BY rs.CreatedDate DESC`;
     return query(sql, params);
@@ -947,7 +1150,7 @@ export const reportingRepository = {
     return result.insertId;
   },
 
-  async getExecutionHistory({ tenantId, isGlobal, limit = 50 } = {}) {
+  async getExecutionHistory({ tenantId, userId, isGlobal, limit = 50 } = {}) {
     let sql = `
       SELECT 
         reh.*,
@@ -957,12 +1160,43 @@ export const reportingRepository = {
       WHERE 1=1
     `;
     const params = [];
-    if (!isGlobal && tenantId) {
-      sql += ` AND (reh.TenantID = ? OR reh.TenantID IS NULL)`;
-      params.push(Number(tenantId));
+    if (!isGlobal) {
+      if (tenantId) {
+        sql += ` AND reh.TenantID = ?`;
+        params.push(Number(tenantId));
+      } else {
+        sql += ` AND reh.ExecutedByUserID = ?`;
+        params.push(Number(userId || 0));
+      }
     }
     sql += ` ORDER BY reh.ExecutionStartDateTime DESC LIMIT ${Number(limit)}`;
-    return query(sql, params);
+    try {
+      return await query(sql, params);
+    } catch (err) {
+      if (err?.code === 'ER_BAD_FIELD_ERROR' || String(err?.message || '').includes('Unknown column')) {
+        if (!isGlobal) return [];
+        return await query(
+          `SELECT 
+            reh.ExecutionID AS ExecutionHistoryID,
+            reh.ReportScheduleID,
+            rs.ScheduleName AS ReportName,
+            rs.ReportTypeCode,
+            'SCHEDULED_TRIGGER' AS TriggerType,
+            COALESCE(rs.ExportFormat, 'CSV') AS ExportFormat,
+            reh.RecordsCount AS RowCount,
+            reh.DurationMs,
+            reh.Status AS StatusCode,
+            reh.ExecutedAt AS ExecutionStartDateTime,
+            'System' AS ExecutedByName
+          FROM ReportExecutionHistory reh
+          LEFT JOIN ReportSchedule rs ON reh.ReportScheduleID = rs.ReportScheduleID
+          ORDER BY reh.ExecutedAt DESC
+          LIMIT ${Number(limit)}`,
+          []
+        );
+      }
+      throw err;
+    }
   }
 };
 

@@ -259,12 +259,12 @@ export default function ProfileManagementPage() {
   const userInitials = `${formData.firstName.charAt(0) || 'U'}${formData.lastName.charAt(0) || ''}`.toUpperCase();
 
   return (
-    <div style={{ maxWidth: '1100px', margin: '0 auto' }}>
+    <div style={{ maxWidth: '1080px', margin: '0 auto' }}>
       {/* Header Banner */}
       <div style={{
-        background: 'var(--accent-gradient)',
-        borderRadius: 'var(--border-radius-lg)',
-        padding: 'clamp(18px, 4vw, 32px)',
+        background: 'linear-gradient(135deg, #4f46e5 0%, #6366f1 55%, #4338ca 100%)',
+        borderRadius: '18px',
+        padding: 'clamp(20px, 4vw, 30px)',
         marginBottom: '24px',
         color: '#ffffff',
         display: 'flex',
@@ -272,7 +272,7 @@ export default function ProfileManagementPage() {
         justifyContent: 'space-between',
         flexWrap: 'wrap',
         gap: '16px',
-        boxShadow: 'var(--shadow-lg)'
+        boxShadow: 'var(--shadow-md)'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px', minWidth: 0 }}>
           {/* Clickable Avatar with Upload Overlay */}
@@ -286,7 +286,7 @@ export default function ProfileManagementPage() {
               cursor: 'pointer',
               overflow: 'hidden',
               border: '3px solid rgba(255, 255, 255, 0.5)',
-              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.3)',
+              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.25)',
               flexShrink: 0
             }}
             title={t('profile.photoClickChange')}
@@ -302,14 +302,14 @@ export default function ProfileManagementPage() {
                 width: '100%',
                 height: '100%',
                 background: 'rgba(255, 255, 255, 0.2)',
-                backdropFilter: 'blur(10px)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontSize: '1.6rem',
-                fontWeight: 800,
-                letterSpacing: '1px',
-                color: '#ffffff'
+                fontSize: '1.5rem',
+                fontWeight: 700,
+                letterSpacing: '0.05em',
+                color: '#ffffff',
+                fontFamily: "'Outfit', sans-serif"
               }}>
                 {userInitials}
               </div>
@@ -318,12 +318,12 @@ export default function ProfileManagementPage() {
             <div style={{
               position: 'absolute',
               inset: 0,
-              background: 'rgba(0, 0, 0, 0.45)',
+              background: 'rgba(15, 23, 42, 0.5)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               opacity: isUploadingAvatar ? 1 : 0,
-              transition: 'opacity 0.25s'
+              transition: 'opacity 0.2s'
             }}
             onMouseEnter={(e) => { e.currentTarget.style.opacity = '1'; }}
             onMouseLeave={(e) => { if (!isUploadingAvatar) e.currentTarget.style.opacity = '0'; }}
@@ -343,35 +343,36 @@ export default function ProfileManagementPage() {
             />
           </div>
           <div style={{ minWidth: 0 }}>
-            <h1 style={{ margin: 0, fontSize: 'clamp(1.2rem, 3.5vw, 1.6rem)', fontWeight: 800, wordBreak: 'break-word' }}>
+            <h1 style={{ margin: 0, fontSize: 'clamp(1.25rem, 3.2vw, 1.625rem)', fontWeight: 700, fontFamily: "'Outfit', sans-serif", wordBreak: 'break-word', color: '#ffffff' }}>
               {formData.firstName || 'User'} {formData.lastName || 'Profile'}
             </h1>
-            <p style={{ margin: '4px 0 0', opacity: 0.9, fontSize: '0.85rem', wordBreak: 'break-all' }}>
+            <p style={{ margin: '4px 0 0', opacity: 0.92, fontSize: '0.875rem', wordBreak: 'break-all', color: '#e0e7ff' }}>
               {formData.jobTitle || user?.userTypeCode || 'Employee'} • {formData.email}
             </p>
           </div>
         </div>
 
         <div style={{
-          background: 'rgba(0, 0, 0, 0.2)',
-          padding: '6px 14px',
-          borderRadius: '20px',
-          fontSize: '0.78rem',
+          background: 'rgba(255, 255, 255, 0.16)',
+          border: '1px solid rgba(255, 255, 255, 0.24)',
+          padding: '7px 14px',
+          borderRadius: '999px',
+          fontSize: '0.8125rem',
           fontWeight: 600,
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
-          backdropFilter: 'blur(5px)'
+          color: '#ffffff'
         }}>
-          <Shield size={14} color="#10b981" />
+          <Shield size={15} color="#34d399" />
           <span>{t('profile.roleScope')} {user?.userTypeCode || 'STAFF'}</span>
         </div>
       </div>
 
       {/* Profile Navigation Tabs */}
-      <div 
-        className="flex gap-2 border-b border-[var(--glass-border)] mb-6 overflow-x-auto pb-1 max-w-full"
-        style={{ scrollbarWidth: 'none' }}
+      <div
+        className="flex gap-2 mb-6 overflow-x-auto pb-1 max-w-full"
+        style={{ scrollbarWidth: 'none', borderBottom: '1px solid var(--color-border-subtle)' }}
       >
         {[
           { id: 'personal', label: t('profile.personalDetailsTab'), icon: User },
@@ -382,6 +383,7 @@ export default function ProfileManagementPage() {
           const isActive = activeTab === tab.id;
           return (
             <button
+              type="button"
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className="touch-target-sm shrink-0"
@@ -391,18 +393,18 @@ export default function ProfileManagementPage() {
                 gap: '8px',
                 padding: '10px 18px',
                 borderRadius: '10px 10px 0 0',
-                background: isActive ? 'var(--bg-secondary)' : 'transparent',
+                background: isActive ? 'var(--color-surface)' : 'transparent',
                 border: 'none',
-                borderBottom: isActive ? '3px solid var(--accent-primary)' : '3px solid transparent',
-                color: isActive ? 'var(--text-primary)' : 'var(--text-muted)',
+                borderBottom: isActive ? '2px solid var(--color-primary)' : '2px solid transparent',
+                color: isActive ? 'var(--color-text)' : 'var(--color-text-muted)',
                 fontWeight: isActive ? 700 : 500,
-                fontSize: '0.88rem',
+                fontSize: '0.875rem',
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
-                transition: 'all 0.2s'
+                transition: 'all 0.16s'
               }}
             >
-              <Icon size={16} color={isActive ? 'var(--accent-primary)' : 'currentColor'} />
+              <Icon size={16} color={isActive ? 'var(--color-primary)' : 'currentColor'} />
               <span>{tab.label}</span>
             </button>
           );
@@ -411,30 +413,31 @@ export default function ProfileManagementPage() {
 
       {/* TAB 1: Personal Details */}
       {activeTab === 'personal' && (
-        <form onSubmit={handleProfileSubmit} style={{
-          background: 'var(--bg-secondary)',
-          border: '1px solid var(--glass-border)',
-          borderRadius: 'var(--border-radius-md)',
-          padding: 'clamp(18px, 4vw, 32px)',
-          boxShadow: 'var(--shadow-lg)'
+        <form onSubmit={handleProfileSubmit} className="req-composer-card" style={{
+          background: 'var(--color-surface)',
+          border: '1px solid var(--color-border)',
+          borderRadius: '16px',
+          padding: 'clamp(20px, 4vw, 30px)',
+          boxShadow: 'var(--shadow-sm)'
         }}>
-          <h2 style={{ fontSize: '1.2rem', marginBottom: '20px', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <User size={20} color="var(--accent-primary)" />
+          <h2 style={{ fontSize: '1.1875rem', marginBottom: '20px', color: 'var(--color-text)', fontWeight: 700, fontFamily: "'Outfit', sans-serif", display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <User size={20} color="var(--color-primary)" />
             <span>{t('profile.managePersonal')}</span>
           </h2>
 
           {profileMsg.text && (
             <div style={{
               padding: '12px 16px',
-              borderRadius: '8px',
+              borderRadius: '10px',
               marginBottom: '20px',
-              background: profileMsg.type === 'success' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-              color: profileMsg.type === 'success' ? '#10b981' : '#ef4444',
-              border: `1px solid ${profileMsg.type === 'success' ? '#10b981' : '#ef4444'}`,
+              background: profileMsg.type === 'success' ? 'var(--color-success-bg)' : 'var(--color-error-bg)',
+              color: profileMsg.type === 'success' ? 'var(--color-success)' : 'var(--color-error)',
+              border: `1px solid ${profileMsg.type === 'success' ? 'var(--color-success-border)' : 'var(--color-error-border)'}`,
               display: 'flex',
               alignItems: 'center',
               gap: '10px',
-              fontSize: '0.88rem'
+              fontSize: '0.875rem',
+              fontWeight: 500
             }}>
               {profileMsg.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
               <span>{profileMsg.text}</span>
@@ -443,121 +446,73 @@ export default function ProfileManagementPage() {
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '20px', marginBottom: '24px' }}>
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: 600 }}>{t('profile.firstName')}</label>
+              <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--color-text)', marginBottom: '6px', fontWeight: 600 }}>{t('profile.firstName')}</label>
               <input
                 type="text"
+                className="enterprise-input"
                 value={formData.firstName}
                 onChange={e => setFormData({ ...formData, firstName: e.target.value })}
                 required
-                style={{
-                  width: '100%',
-                  padding: '10px 14px',
-                  borderRadius: 'var(--border-radius-sm)',
-                  background: 'var(--bg-tertiary)',
-                  border: '1px solid var(--glass-border)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.9rem',
-                  outline: 'none'
-                }}
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: 600 }}>{t('profile.lastName')}</label>
+              <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--color-text)', marginBottom: '6px', fontWeight: 600 }}>{t('profile.lastName')}</label>
               <input
                 type="text"
+                className="enterprise-input"
                 value={formData.lastName}
                 onChange={e => setFormData({ ...formData, lastName: e.target.value })}
                 required
-                style={{
-                  width: '100%',
-                  padding: '10px 14px',
-                  borderRadius: 'var(--border-radius-sm)',
-                  background: 'var(--bg-tertiary)',
-                  border: '1px solid var(--glass-border)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.9rem',
-                  outline: 'none'
-                }}
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: 600 }}>{t('profile.workEmail')}</label>
+              <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--color-text)', marginBottom: '6px', fontWeight: 600 }}>{t('profile.workEmail')}</label>
               <input
                 type="email"
+                className="enterprise-input"
                 value={formData.email}
                 disabled
                 style={{
-                  width: '100%',
-                  padding: '10px 14px',
-                  borderRadius: 'var(--border-radius-sm)',
-                  background: 'rgba(0, 0, 0, 0.2)',
-                  border: '1px solid var(--glass-border)',
-                  color: 'var(--text-muted)',
-                  fontSize: '0.9rem',
-                  cursor: 'not-allowed'
+                  background: 'var(--color-elevated)',
+                  color: 'var(--color-text-muted)',
+                  cursor: 'not-allowed',
+                  opacity: 0.85
                 }}
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: 600 }}>{t('profile.jobTitle')}</label>
+              <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--color-text)', marginBottom: '6px', fontWeight: 600 }}>{t('profile.jobTitle')}</label>
               <input
                 type="text"
+                className="enterprise-input"
                 value={formData.jobTitle}
                 onChange={e => setFormData({ ...formData, jobTitle: e.target.value })}
                 placeholder={t('profile.jobTitlePlaceholder')}
-                style={{
-                  width: '100%',
-                  padding: '10px 14px',
-                  borderRadius: 'var(--border-radius-sm)',
-                  background: 'var(--bg-tertiary)',
-                  border: '1px solid var(--glass-border)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.9rem',
-                  outline: 'none'
-                }}
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: 600 }}>{t('profile.officePhone')}</label>
+              <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--color-text)', marginBottom: '6px', fontWeight: 600 }}>{t('profile.officePhone')}</label>
               <input
                 type="text"
+                className="enterprise-input"
                 value={formData.phoneNumber}
                 onChange={e => setFormData({ ...formData, phoneNumber: e.target.value })}
                 placeholder="+251 ..."
-                style={{
-                  width: '100%',
-                  padding: '10px 14px',
-                  borderRadius: 'var(--border-radius-sm)',
-                  background: 'var(--bg-tertiary)',
-                  border: '1px solid var(--glass-border)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.9rem',
-                  outline: 'none'
-                }}
               />
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: 600 }}>{t('profile.mobilePhone')}</label>
+              <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--color-text)', marginBottom: '6px', fontWeight: 600 }}>{t('profile.mobilePhone')}</label>
               <input
                 type="text"
+                className="enterprise-input"
                 value={formData.mobileNumber}
                 onChange={e => setFormData({ ...formData, mobileNumber: e.target.value })}
                 placeholder="+251 9..."
-                style={{
-                  width: '100%',
-                  padding: '10px 14px',
-                  borderRadius: 'var(--border-radius-sm)',
-                  background: 'var(--bg-tertiary)',
-                  border: '1px solid var(--glass-border)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.9rem',
-                  outline: 'none'
-                }}
               />
             </div>
           </div>
@@ -566,19 +521,12 @@ export default function ProfileManagementPage() {
             <button
               type="submit"
               disabled={isSavingProfile}
+              className="btn btn-primary"
               style={{
-                display: 'flex',
-                alignItems: 'center',
                 gap: '8px',
-                padding: '12px 24px',
-                borderRadius: 'var(--border-radius-sm)',
-                background: 'var(--accent-gradient)',
-                color: '#ffffff',
-                border: 'none',
-                fontWeight: 700,
-                cursor: isSavingProfile ? 'not-allowed' : 'pointer',
-                boxShadow: 'var(--glow-accent)',
-                opacity: isSavingProfile ? 0.7 : 1
+                padding: '0 22px',
+                minHeight: '42px',
+                fontSize: '0.875rem'
               }}
             >
               <Save size={16} />
@@ -597,96 +545,79 @@ export default function ProfileManagementPage() {
 
       {/* TAB 3: Security & Credentials */}
       {activeTab === 'security' && (
-        <div style={{ display: 'grid', gap: '28px' }}>
+        <div style={{ display: 'grid', gap: '24px' }}>
           {/* Password Change Form */}
-          <form onSubmit={handlePasswordSubmit} style={{
-            background: 'var(--bg-secondary)',
-            border: '1px solid var(--glass-border)',
-            borderRadius: 'var(--border-radius-md)',
-            padding: 'clamp(18px, 4vw, 32px)',
-            boxShadow: 'var(--shadow-lg)'
+          <form onSubmit={handlePasswordSubmit} className="req-composer-card" style={{
+            background: 'var(--color-surface)',
+            border: '1px solid var(--color-border)',
+            borderRadius: '16px',
+            padding: 'clamp(20px, 4vw, 30px)',
+            boxShadow: 'var(--shadow-sm)'
           }}>
-            <h2 style={{ fontSize: '1.2rem', marginBottom: '8px', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <KeyRound size={20} color="var(--accent-primary)" />
+            <h2 style={{ fontSize: '1.1875rem', marginBottom: '6px', color: 'var(--color-text)', fontWeight: 700, fontFamily: "'Outfit', sans-serif", display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <KeyRound size={20} color="var(--color-primary)" />
               <span>{t('profile.changePasswordTitle')}</span>
             </h2>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', marginBottom: '24px' }}>
+            <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.875rem', marginBottom: '22px' }}>
               {t('profile.changePasswordDesc')}
             </p>
 
             {passwordMsg.text && (
               <div style={{
                 padding: '12px 16px',
-                borderRadius: '8px',
+                borderRadius: '10px',
                 marginBottom: '20px',
-                background: passwordMsg.type === 'success' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                color: passwordMsg.type === 'success' ? '#10b981' : '#ef4444',
-                border: `1px solid ${passwordMsg.type === 'success' ? '#10b981' : '#ef4444'}`,
+                background: passwordMsg.type === 'success' ? 'var(--color-success-bg)' : 'var(--color-error-bg)',
+                color: passwordMsg.type === 'success' ? 'var(--color-success)' : 'var(--color-error)',
+                border: `1px solid ${passwordMsg.type === 'success' ? 'var(--color-success-border)' : 'var(--color-error-border)'}`,
                 display: 'flex',
                 alignItems: 'center',
                 gap: '10px',
-                fontSize: '0.88rem'
+                fontSize: '0.875rem',
+                fontWeight: 500
               }}>
                 {passwordMsg.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
                 <span>{passwordMsg.text}</span>
               </div>
             )}
 
-            <div style={{ display: 'grid', gap: '18px', maxWidth: '500px', marginBottom: '24px' }}>
+            <div style={{ display: 'grid', gap: '18px', maxWidth: '480px', marginBottom: '24px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: 600 }}>{t('profile.currentPassword')}</label>
+                <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--color-text)', marginBottom: '6px', fontWeight: 600 }}>{t('profile.currentPassword')}</label>
                 <input
                   type="password"
+                  className="enterprise-input"
                   value={passwordForm.currentPassword}
                   onChange={e => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
                   required
-                  style={{
-                    width: '100%',
-                    padding: '10px 14px',
-                    borderRadius: 'var(--border-radius-sm)',
-                    background: 'var(--bg-tertiary)',
-                    border: '1px solid var(--glass-border)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.9rem',
-                    outline: 'none'
-                  }}
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: 600 }}>{t('profile.newPassword')}</label>
+                <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--color-text)', marginBottom: '6px', fontWeight: 600 }}>{t('profile.newPassword')}</label>
                 <input
                   type="password"
+                  className="enterprise-input"
                   value={passwordForm.newPassword}
                   onChange={e => handleNewPasswordChange(e.target.value)}
                   required
-                  style={{
-                    width: '100%',
-                    padding: '10px 14px',
-                    borderRadius: 'var(--border-radius-sm)',
-                    background: 'var(--bg-tertiary)',
-                    border: '1px solid var(--glass-border)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.9rem',
-                    outline: 'none'
-                  }}
                 />
               </div>
 
               {/* Password Strength Meter */}
               {passwordValidation && (
-                <div style={{ padding: '12px', background: 'var(--bg-tertiary)', borderRadius: '8px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '6px' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>{t('profile.passwordStrength')}</span>
-                    <span style={{ fontWeight: 700, color: passwordValidation.score > 70 ? '#10b981' : passwordValidation.score > 40 ? '#f59e0b' : '#ef4444' }}>
+                <div style={{ padding: '12px 14px', background: 'var(--color-elevated)', border: '1px solid var(--color-border-subtle)', borderRadius: '10px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', marginBottom: '8px' }}>
+                    <span style={{ color: 'var(--color-text-secondary)' }}>{t('profile.passwordStrength')}</span>
+                    <span style={{ fontWeight: 700, color: passwordValidation.score > 70 ? 'var(--color-success)' : passwordValidation.score > 40 ? 'var(--color-warning)' : 'var(--color-error)' }}>
                       {passwordValidation.strengthLabel}
                     </span>
                   </div>
-                  <div style={{ height: '6px', width: '100%', background: 'rgba(255, 255, 255, 0.1)', borderRadius: '3px', overflow: 'hidden' }}>
+                  <div style={{ height: '6px', width: '100%', background: 'var(--color-border)', borderRadius: '999px', overflow: 'hidden' }}>
                     <div style={{
                       height: '100%',
                       width: `${passwordValidation.score}%`,
-                      background: passwordValidation.score > 70 ? '#10b981' : passwordValidation.score > 40 ? '#f59e0b' : '#ef4444',
+                      background: passwordValidation.score > 70 ? 'var(--color-success)' : passwordValidation.score > 40 ? 'var(--color-warning)' : 'var(--color-error)',
                       transition: 'width 0.3s'
                     }} />
                   </div>
@@ -694,22 +625,13 @@ export default function ProfileManagementPage() {
               )}
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: 600 }}>{t('profile.confirmNewPassword')}</label>
+                <label style={{ display: 'block', fontSize: '0.875rem', color: 'var(--color-text)', marginBottom: '6px', fontWeight: 600 }}>{t('profile.confirmNewPassword')}</label>
                 <input
                   type="password"
+                  className="enterprise-input"
                   value={passwordForm.confirmPassword}
                   onChange={e => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
                   required
-                  style={{
-                    width: '100%',
-                    padding: '10px 14px',
-                    borderRadius: 'var(--border-radius-sm)',
-                    background: 'var(--bg-tertiary)',
-                    border: '1px solid var(--glass-border)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.9rem',
-                    outline: 'none'
-                  }}
                 />
               </div>
             </div>
@@ -717,18 +639,12 @@ export default function ProfileManagementPage() {
             <button
               type="submit"
               disabled={isChangingPassword}
+              className="btn btn-primary"
               style={{
-                display: 'flex',
-                alignItems: 'center',
                 gap: '8px',
-                padding: '12px 24px',
-                borderRadius: 'var(--border-radius-sm)',
-                background: 'var(--accent-gradient)',
-                color: '#ffffff',
-                border: 'none',
-                fontWeight: 700,
-                cursor: isChangingPassword ? 'not-allowed' : 'pointer',
-                boxShadow: 'var(--glow-accent)'
+                padding: '0 22px',
+                minHeight: '42px',
+                fontSize: '0.875rem'
               }}
             >
               <KeyRound size={16} />
@@ -737,37 +653,32 @@ export default function ProfileManagementPage() {
           </form>
 
           {/* Active Sessions Management */}
-          <div style={{
-            background: 'var(--bg-secondary)',
-            border: '1px solid var(--glass-border)',
-            borderRadius: 'var(--border-radius-md)',
-            padding: 'clamp(18px, 4vw, 32px)',
-            boxShadow: 'var(--shadow-lg)'
+          <div className="req-composer-card" style={{
+            background: 'var(--color-surface)',
+            border: '1px solid var(--color-border)',
+            borderRadius: '16px',
+            padding: 'clamp(20px, 4vw, 30px)',
+            boxShadow: 'var(--shadow-sm)'
           }}>
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-5">
               <div>
-                <h2 style={{ fontSize: '1.2rem', margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <Laptop size={20} color="var(--accent-secondary)" />
+                <h2 style={{ fontSize: '1.1875rem', margin: 0, color: 'var(--color-text)', fontWeight: 700, fontFamily: "'Outfit', sans-serif", display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <Laptop size={20} color="var(--color-primary)" />
                   <span>{t('profile.activeSessionsTitle')}</span>
                 </h2>
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', margin: '4px 0 0' }}>
+                <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.875rem', margin: '4px 0 0' }}>
                   {t('profile.activeSessionsDesc')}
                 </p>
               </div>
               <button
+                type="button"
                 onClick={loadSessions}
                 disabled={loadingSessions}
-                className="touch-target-sm shrink-0"
+                className="btn btn-secondary touch-target-sm shrink-0"
                 style={{
-                  background: 'var(--bg-tertiary)',
-                  border: '1px solid var(--glass-border)',
-                  color: 'var(--text-primary)',
-                  padding: '8px 14px',
-                  borderRadius: '6px',
-                  fontSize: '0.85rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
+                  minHeight: '38px',
+                  padding: '0 14px',
+                  fontSize: '0.875rem',
                   gap: '6px'
                 }}
               >
@@ -777,20 +688,20 @@ export default function ProfileManagementPage() {
             </div>
 
             {sessions.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+              <div style={{ textAlign: 'center', padding: '24px', color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
                 {t('profile.noOtherSessions')}
               </div>
             ) : (
               <div style={{ display: 'grid', gap: '12px' }}>
                 {sessions.map(s => (
-                  <div key={s.UserSessionID} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 p-3.5 sm:p-4 rounded-xl bg-[var(--bg-tertiary)] border border-[var(--glass-border)]">
+                  <div key={s.UserSessionID} className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 p-4 rounded-xl bg-[var(--color-elevated)] border border-[var(--color-border)]">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, flex: 1, width: '100%' }}>
-                      <Laptop size={20} color="var(--accent-primary)" style={{ flexShrink: 0 }} />
+                      <Laptop size={20} color="var(--color-primary)" style={{ flexShrink: 0 }} />
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.88rem', wordBreak: 'break-all' }}>
+                        <div style={{ color: 'var(--color-text)', fontWeight: 600, fontSize: '0.9375rem', wordBreak: 'break-all' }}>
                           {s.UserAgent || 'Web Browser Session'}
                         </div>
-                        <div style={{ color: 'var(--text-muted)', fontSize: '0.78rem', wordBreak: 'break-all' }}>
+                        <div style={{ color: 'var(--color-text-muted)', fontSize: '0.8125rem', wordBreak: 'break-all', marginTop: '2px' }}>
                           {t('identity.thIpAddress')}: {s.IpAddress || 'Current Client'} • {t('identity.thLoginTimestamp')}: {s.LastSeenDateTime ? new Date(s.LastSeenDateTime).toLocaleString() : t('common.active')}
                         </div>
                       </div>

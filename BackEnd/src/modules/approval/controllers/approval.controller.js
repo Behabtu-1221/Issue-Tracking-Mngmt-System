@@ -49,7 +49,7 @@ export const approvalController = {
 
   async getPendingApprovals(req, res, next) {
     try {
-      const userId = req.user?.id || req.query.userId || 1;
+      const userId = req.actor?.userId || req.user?.id || req.query.userId || 1;
       const pending = await approvalService.getPendingApprovals(userId);
       return sendSuccess(res, pending);
     } catch (err) {
@@ -59,7 +59,8 @@ export const approvalController = {
 
   async createApproval(req, res, next) {
     try {
-      const approval = await approvalService.createApprovalWorkflow(req.body, req.user?.id);
+      const actorUserId = req.actor?.userId || req.user?.id || 1;
+      const approval = await approvalService.createApprovalWorkflow(req.body, actorUserId);
       return sendSuccess(res, approval, 201);
     } catch (err) {
       next(err);
@@ -68,7 +69,8 @@ export const approvalController = {
 
   async submitDecision(req, res, next) {
     try {
-      const updated = await approvalService.submitDecision(req.body, req.user?.id);
+      const actorUserId = req.actor?.userId || req.user?.id || 1;
+      const updated = await approvalService.submitDecision(req.body, actorUserId);
       return sendSuccess(res, updated);
     } catch (err) {
       next(err);

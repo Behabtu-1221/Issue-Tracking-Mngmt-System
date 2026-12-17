@@ -95,7 +95,7 @@ export const createFacilityZoneSchema = Joi.object({
   BusinessParkID: Joi.number().integer().required(),
   FacilityZoneCode: Joi.string().max(30).required(),
   FacilityZoneName: Joi.string().max(150).required(),
-  ZoneType: Joi.string().valid('GREEN_ZONE', 'PARKING_LOT', 'SECURITY_OFFICE', 'UTILITY_ROOM', 'OPERATIONAL').default('GREEN_ZONE').allow('', null),
+  ZoneType: Joi.string().max(50).default('GREEN_ZONE').allow('', null),
   Description: Joi.string().max(1000).allow('', null),
   CapacityLimit: Joi.number().integer().min(0).allow(null, '').empty(''),
   IsActive: Joi.number().valid(0, 1).default(1)

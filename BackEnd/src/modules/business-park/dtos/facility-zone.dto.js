@@ -3,10 +3,10 @@
  */
 export class CreateFacilityZoneDTO {
   constructor(data) {
-    this.BusinessParkID = Number(data.BusinessParkID);
+    this.BusinessParkID = Number(data.BusinessParkID || data.ParkID || 1);
     this.FacilityZoneCode = String(data.FacilityZoneCode || '').trim();
     this.FacilityZoneName = String(data.FacilityZoneName || '').trim();
-    this.ZoneType = data.ZoneType ? String(data.ZoneType).trim() : 'OPERATIONAL';
+    this.ZoneType = data.ZoneType ? String(data.ZoneType).trim() : 'GREEN_ZONE';
     this.Description = data.Description ? String(data.Description).trim() : null;
     this.CapacityLimit = data.CapacityLimit !== undefined && data.CapacityLimit !== null && data.CapacityLimit !== ''
       ? Number(data.CapacityLimit)

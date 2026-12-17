@@ -247,16 +247,18 @@ export const notificationRepository = {
   },
 
   /* ── Overview Metrics ── */
-  async getOverviewMetrics() {
+  async getOverviewMetrics(userId = null) {
     await this.initTables();
+    const uid = userId ? Number(userId) : null;
     const sql = `
       SELECT
         (SELECT COUNT(*) FROM Notification WHERE IsDeleted = 0) AS totalSent,
-        (SELECT COUNT(*) FROM UserNotification WHERE IsRead = 0 AND IsDeleted = 0) AS unreadInApp,
+        (SELECT COUNT(*) FROM UserNotification WHERE IsRead = 0 AND IsDeleted = 0 ${uid ? 'AND UserID = ?' : ''}) AS unreadInApp,
         (SELECT COUNT(*) FROM NotificationLog WHERE ChannelCode = 'EMAIL' AND DeliveryStatus = 'DELIVERED') AS emailsDelivered,
-        (SELECT COUNT(*) FROM NotificationReminder WHERE Status = 'PENDING' AND IsDeleted = 0) AS pendingReminders
+        (SELECT COUNT(*) FROM NotificationReminder WHERE Status = 'PENDING' AND IsDeleted = 0 ${uid ? 'AND CreatedBy = ?' : ''}) AS pendingReminders
     `;
-    const rows = await query(sql);
+    const params = uid ? [uid, uid] : [];
+    const rows = await query(sql, params);
     return rows[0] || { totalSent: 0, unreadInApp: 0, emailsDelivered: 0, pendingReminders: 0 };
   },
 
@@ -588,18 +590,24 @@ export const notificationRepository = {
     return await query(`SELECT * FROM NotificationChannel WHERE IsDeleted = 0 AND IsActive = 1 AND ChannelCode != 'SMS' ORDER BY NotificationChannelID ASC`);
   },
 
-  /* ── Reminders ── */
+  /* ── Reminders (Strictly scoped to creator user session) ── */
   async getReminders(filters = {}) {
     await this.initTables();
+    if (!filters.userId) {
+      return [];
+    }
     let sql = `
       SELECT nr.*, ir.RequestNumber, ir.Title AS IssueTitle,
-        CONCAT(u.FirstName, ' ', u.LastName) AS AssignedUserName
+        CONCAT(u.FirstName, ' ', u.LastName) AS AssignedUserName,
+        CONCAT(cu.FirstName, ' ', cu.LastName) AS CreatorName
       FROM NotificationReminder nr
       LEFT JOIN IssueRequest ir ON nr.LinkedIssueRequestID = ir.IssueRequestID
       LEFT JOIN \`User\` u ON nr.AssignedToUserID = u.UserID
+      LEFT JOIN \`User\` cu ON nr.CreatedBy = cu.UserID
       WHERE nr.IsDeleted = 0
+        AND nr.CreatedBy = ?
     `;
-    const params = [];
+    const params = [Number(filters.userId)];
     if (filters.status) {
       sql += ` AND nr.Status = ?`;
       params.push(filters.status);
@@ -610,6 +618,11 @@ export const notificationRepository = {
 
   async createReminder(data) {
     await this.initTables();
+    const creatorId = Number(data.CreatedBy);
+    if (!creatorId) {
+      throw new Error('CreatedBy userId is required');
+    }
+    const assignedUserId = data.AssignedToUserID ? Number(data.AssignedToUserID) : creatorId;
     const sql = `
       INSERT INTO NotificationReminder (Title, MessageText, ReminderDateTime, LinkedIssueRequestID, AssignedToUserID, CreatedBy)
       VALUES (?, ?, ?, ?, ?, ?)
@@ -619,15 +632,22 @@ export const notificationRepository = {
       data.MessageText || null,
       data.ReminderDateTime,
       data.LinkedIssueRequestID || null,
-      data.AssignedToUserID || null,
-      data.CreatedBy || 1
+      assignedUserId,
+      creatorId
     ]);
     return res.insertId;
   },
 
-  async completeReminder(id) {
+  async completeReminder(id, userId) {
     await this.initTables();
-    await query(`UPDATE NotificationReminder SET Status = 'COMPLETED' WHERE NotificationReminderID = ?`, [id]);
+    if (!userId) return false;
+    const res = await query(
+      `UPDATE NotificationReminder
+       SET Status = 'COMPLETED'
+       WHERE NotificationReminderID = ? AND CreatedBy = ? AND IsDeleted = 0`,
+      [Number(id), Number(userId)]
+    );
+    return res.affectedRows > 0;
   }
 };
 

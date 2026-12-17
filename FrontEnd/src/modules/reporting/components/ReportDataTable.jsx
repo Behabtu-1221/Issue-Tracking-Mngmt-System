@@ -3,10 +3,11 @@ import {
   ChevronUp, ChevronDown, Search, ArrowUpDown, ChevronLeft, ChevronRight,
   AlertCircle, CheckCircle2, Clock, SlidersHorizontal, Eye, Copy, Check, X
 } from 'lucide-react';
+import { useTranslation } from '../../../i18n';
 import ExportDropdown from './ExportDropdown';
 
 export default function ReportDataTable({
-  title = 'Detailed Records',
+  title = null,
   columns = [],
   data = [],
   totalCount = 0,
@@ -21,8 +22,11 @@ export default function ReportDataTable({
   filters = {},
   loading = false,
   showExport = true,
-  searchPlaceholder = 'Quick search records...'
+  searchPlaceholder = null
 }) {
+  const { t } = useTranslation();
+  const effectiveTitle = title || t('reporting.dataTable.recordDetail', 'Detailed Records');
+  const effectivePlaceholder = searchPlaceholder || t('reporting.dataTable.searchPlaceholder', 'Quick search records...');
   const [searchTerm, setSearchTerm] = useState('');
   const [density, setDensity] = useState('normal'); // 'compact' | 'normal'
   const [showColPicker, setShowColPicker] = useState(false);
@@ -74,7 +78,7 @@ export default function ReportDataTable({
         gap: '12px'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>{title}</h3>
+          <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>{effectiveTitle}</h3>
           <span style={{
             padding: '2px 8px',
             borderRadius: '12px',
@@ -83,7 +87,7 @@ export default function ReportDataTable({
             fontSize: '0.75rem',
             fontWeight: 700
           }}>
-            {totalCount || filteredData.length} Total Records
+            {t('reporting.dataTable.totalRecords', { count: totalCount || filteredData.length }, `${totalCount || filteredData.length} Total Records`)}
           </span>
         </div>
 
@@ -93,7 +97,7 @@ export default function ReportDataTable({
             <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
             <input
               type="text"
-              placeholder={searchPlaceholder}
+              placeholder={effectivePlaceholder}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="form-control"
@@ -124,10 +128,10 @@ export default function ReportDataTable({
             type="button"
             onClick={() => setDensity(density === 'compact' ? 'normal' : 'compact')}
             className="btn btn-outline"
-            title="Toggle Row Density"
+            title={t('reporting.dataTable.density', 'Row Density')}
             style={{ padding: '6px 10px', fontSize: '0.75rem', borderRadius: '8px' }}
           >
-            {density === 'compact' ? 'Compact' : 'Normal'}
+            {density === 'compact' ? t('reporting.dataTable.densityCompact', 'Compact') : t('reporting.dataTable.densityNormal', 'Normal')}
           </button>
 
           {/* Column Picker Button */}
@@ -136,10 +140,10 @@ export default function ReportDataTable({
               type="button"
               onClick={() => setShowColPicker(!showColPicker)}
               className="btn btn-outline"
-              title="Select Columns"
+              title={t('reporting.dataTable.columns', 'Columns')}
               style={{ padding: '6px 10px', fontSize: '0.75rem', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '4px' }}
             >
-              <Eye size={13} /> Columns
+              <Eye size={13} /> {t('reporting.dataTable.columns', 'Columns')}
             </button>
 
             {showColPicker && (
@@ -147,16 +151,19 @@ export default function ReportDataTable({
                 position: 'absolute',
                 top: 'calc(100% + 4px)',
                 right: 0,
-                minWidth: '200px',
-                background: 'var(--bg-surface, #1e293b)',
-                border: '1px solid var(--glass-border, rgba(148, 163, 184, 0.2))',
+                minWidth: '220px',
+                background: 'var(--color-surface, #ffffff)',
+                border: '1px solid var(--color-border, #cbd5e1)',
                 borderRadius: '10px',
-                boxShadow: '0 12px 32px rgba(0,0,0,0.3)',
+                boxShadow: 'var(--shadow-lg, 0 12px 32px rgba(15, 23, 42, 0.14))',
                 padding: '8px',
-                zIndex: 100
+                zIndex: 100,
+                maxHeight: '320px',
+                overflowY: 'auto',
+                backdropFilter: 'blur(16px)'
               }}>
-                <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', padding: '4px 6px', textTransform: 'uppercase' }}>
-                  Toggle Visible Columns
+                <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted, #64748b)', padding: '4px 6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  {t('reporting.dataTable.toggleColumns', 'Toggle Visible Columns')}
                 </div>
                 {columns.map(c => (
                   <label
@@ -165,18 +172,24 @@ export default function ReportDataTable({
                       display: 'flex',
                       alignItems: 'center',
                       gap: '8px',
-                      padding: '4px 6px',
+                      padding: '6px 8px',
                       fontSize: '0.78rem',
+                      fontWeight: 500,
                       cursor: 'pointer',
-                      color: 'var(--text-primary)'
+                      color: 'var(--text-primary, #0f172a)',
+                      borderRadius: '6px',
+                      transition: 'background 0.15s ease'
                     }}
+                    onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--color-surface-hover, rgba(59, 130, 246, 0.08))'; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
                   >
                     <input
                       type="checkbox"
                       checked={!hiddenCols[c.key]}
                       onChange={() => toggleColumn(c.key)}
+                      style={{ cursor: 'pointer', accentColor: 'var(--accent-primary, #3b82f6)' }}
                     />
-                    {c.label || c.key}
+                    <span>{c.label || c.key}</span>
                   </label>
                 ))}
               </div>
@@ -194,7 +207,7 @@ export default function ReportDataTable({
       <div style={{ overflowX: 'auto', width: '100%' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
           <thead>
-            <tr style={{ background: 'rgba(15, 23, 42, 0.03)', borderBottom: '1px solid var(--glass-border, rgba(148, 163, 184, 0.15))' }}>
+            <tr style={{ background: 'var(--color-elevated, rgba(148, 163, 184, 0.06))', borderBottom: '1px solid var(--color-border, #cbd5e1)' }}>
               {visibleColumns.map((col) => {
                 const isSorted = sortBy === col.key;
                 return (
@@ -230,13 +243,13 @@ export default function ReportDataTable({
             {loading ? (
               <tr>
                 <td colSpan={visibleColumns.length} style={{ padding: '36px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-                  Loading telemetry records...
+                  {t('reporting.dataTable.loading', 'Loading telemetry records...')}
                 </td>
               </tr>
             ) : filteredData.length === 0 ? (
               <tr>
                 <td colSpan={visibleColumns.length} style={{ padding: '36px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-                  No matching records found
+                  {t('reporting.dataTable.noRecords', 'No matching records found')}
                 </td>
               </tr>
             ) : (
@@ -249,7 +262,7 @@ export default function ReportDataTable({
                     transition: 'background 0.15s ease',
                     cursor: 'pointer'
                   }}
-                  onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(59, 130, 246, 0.05)'; }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--color-surface-hover, rgba(59, 130, 246, 0.05))'; }}
                   onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
                 >
                   {visibleColumns.map((col) => {
@@ -288,20 +301,20 @@ export default function ReportDataTable({
         color: 'var(--text-muted)'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span>Show:</span>
+          <span>{t('reporting.dataTable.show', 'Show:')}</span>
           <select
             value={pageSize}
             onChange={(e) => onPageSizeChange && onPageSizeChange(Number(e.target.value))}
             className="form-control"
             style={{ padding: '2px 8px', fontSize: '0.78rem', borderRadius: '6px' }}
           >
-            <option value="10">10 rows</option>
-            <option value="25">25 rows</option>
-            <option value="50">50 rows</option>
-            <option value="100">100 rows</option>
+            <option value="10">{t('reporting.dataTable.rows', { count: 10 }, '10 rows')}</option>
+            <option value="25">{t('reporting.dataTable.rows', { count: 25 }, '25 rows')}</option>
+            <option value="50">{t('reporting.dataTable.rows', { count: 50 }, '50 rows')}</option>
+            <option value="100">{t('reporting.dataTable.rows', { count: 100 }, '100 rows')}</option>
           </select>
           <span>
-            Page <strong>{page}</strong> of <strong>{totalPages}</strong>
+            {t('reporting.dataTable.pageOf', { page, total: totalPages }, `Page ${page} of ${totalPages}`)}
           </span>
         </div>
 
@@ -313,7 +326,7 @@ export default function ReportDataTable({
             className="btn btn-outline"
             style={{ padding: '4px 10px', fontSize: '0.75rem', borderRadius: '6px' }}
           >
-            <ChevronLeft size={13} /> Previous
+            <ChevronLeft size={13} /> {t('reporting.dataTable.previous', 'Previous')}
           </button>
 
           <button
@@ -323,7 +336,7 @@ export default function ReportDataTable({
             className="btn btn-outline"
             style={{ padding: '4px 10px', fontSize: '0.75rem', borderRadius: '6px' }}
           >
-            Next <ChevronRight size={13} />
+            {t('reporting.dataTable.next', 'Next')} <ChevronRight size={13} />
           </button>
         </div>
       </div>
@@ -353,8 +366,8 @@ export default function ReportDataTable({
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid rgba(148, 163, 184, 0.15)', paddingBottom: '12px' }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800 }}>Record Detail View</h3>
-                <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>Detailed telemetry inspect payload</p>
+                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800 }}>{t('reporting.dataTable.recordDetail', 'Record Detail View')}</h3>
+                <p style={{ margin: '2px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>{t('reporting.dataTable.detailSubtitle', 'Detailed telemetry inspect payload')}</p>
               </div>
               <button type="button" onClick={() => setSelectedRow(null)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}>
                 <X size={18} />
@@ -377,7 +390,7 @@ export default function ReportDataTable({
 
             <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'flex-end' }}>
               <button type="button" onClick={() => setSelectedRow(null)} className="btn btn-primary" style={{ padding: '6px 16px', borderRadius: '8px', fontSize: '0.82rem' }}>
-                Close
+                {t('reporting.dataTable.close', 'Close')}
               </button>
             </div>
           </div>
